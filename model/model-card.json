@@ -1,0 +1,161 @@
+{
+  "name": "Weekday rail running-time model",
+  "method": "Validation-selected gradient-boosted median or time-bucket median with held-out upper residual quantiles",
+  "source": "TransitMatters Data Dashboard \u00b7 MBTA train travel-time observations",
+  "sourceUrl": "https://dashboard.transitmatters.org/",
+  "windowStart": "2026-03-02",
+  "windowEnd": "2026-03-17",
+  "fitDates": [
+    "2026-03-02",
+    "2026-03-03",
+    "2026-03-04",
+    "2026-03-05",
+    "2026-03-06",
+    "2026-03-09"
+  ],
+  "validationDates": [
+    "2026-03-10",
+    "2026-03-11",
+    "2026-03-12"
+  ],
+  "calibrationDates": [
+    "2026-03-13"
+  ],
+  "testDates": [
+    "2026-03-16",
+    "2026-03-17"
+  ],
+  "corridors": 8,
+  "trainingObservations": 7451,
+  "validationObservations": 4587,
+  "calibrationObservations": 1697,
+  "holdout": {
+    "observations": 3205,
+    "medianMAESeconds": 40.17,
+    "timeOfDayBaselineMAESeconds": 40.14,
+    "coverage": {
+      "50": 0.5707,
+      "80": 0.7588,
+      "90": 0.848,
+      "95": 0.8992
+    },
+    "p90PinballSeconds": 21.4,
+    "baselineP90PinballSeconds": 23.32
+  },
+  "perCorridor": {
+    "Red|0|place-harsq|place-pktrm": {
+      "observations": 386,
+      "medianMAESeconds": 111.08,
+      "timeOfDayBaselineMAESeconds": 110.22,
+      "coverage": {
+        "50": 0.5155,
+        "80": 0.6295,
+        "90": 0.715,
+        "95": 0.7668
+      },
+      "p90PinballSeconds": 75.33,
+      "baselineP90PinballSeconds": 59.27,
+      "selectedPointModel": "boosted"
+    },
+    "Red|0|place-pktrm|place-sstat": {
+      "observations": 388,
+      "medianMAESeconds": 35.03,
+      "timeOfDayBaselineMAESeconds": 35.03,
+      "coverage": {
+        "50": 0.5954,
+        "80": 0.75,
+        "90": 0.8428,
+        "95": 0.9253
+      },
+      "p90PinballSeconds": 15.82,
+      "baselineP90PinballSeconds": 15.02,
+      "selectedPointModel": "time-bucket"
+    },
+    "Orange|0|place-dwnxg|place-bbsta": {
+      "observations": 419,
+      "medianMAESeconds": 16.87,
+      "timeOfDayBaselineMAESeconds": 16.87,
+      "coverage": {
+        "50": 0.8234,
+        "80": 0.8234,
+        "90": 0.9045,
+        "95": 0.9379
+      },
+      "p90PinballSeconds": 6.29,
+      "baselineP90PinballSeconds": 12.29,
+      "selectedPointModel": "time-bucket"
+    },
+    "Orange|0|place-north|place-dwnxg": {
+      "observations": 419,
+      "medianMAESeconds": 22.38,
+      "timeOfDayBaselineMAESeconds": 22.91,
+      "coverage": {
+        "50": 0.5632,
+        "80": 0.7709,
+        "90": 0.8831,
+        "95": 0.9236
+      },
+      "p90PinballSeconds": 9.12,
+      "baselineP90PinballSeconds": 9.5,
+      "selectedPointModel": "boosted"
+    },
+    "Blue|1|place-state|place-aport": {
+      "observations": 404,
+      "medianMAESeconds": 31.7,
+      "timeOfDayBaselineMAESeconds": 31.47,
+      "coverage": {
+        "50": 0.4876,
+        "80": 0.7698,
+        "90": 0.8416,
+        "95": 0.8886
+      },
+      "p90PinballSeconds": 16.86,
+      "baselineP90PinballSeconds": 13.01,
+      "selectedPointModel": "boosted"
+    },
+    "Orange|1|place-bbsta|place-dwnxg": {
+      "observations": 416,
+      "medianMAESeconds": 19.9,
+      "timeOfDayBaselineMAESeconds": 20.12,
+      "coverage": {
+        "50": 0.4062,
+        "80": 0.7692,
+        "90": 0.8702,
+        "95": 0.9303
+      },
+      "p90PinballSeconds": 9.87,
+      "baselineP90PinballSeconds": 10.52,
+      "selectedPointModel": "boosted"
+    },
+    "Red|1|place-sstat|place-pktrm": {
+      "observations": 389,
+      "medianMAESeconds": 29.91,
+      "timeOfDayBaselineMAESeconds": 29.91,
+      "coverage": {
+        "50": 0.5141,
+        "80": 0.7198,
+        "90": 0.8201,
+        "95": 0.8817
+      },
+      "p90PinballSeconds": 14.41,
+      "baselineP90PinballSeconds": 13.84,
+      "selectedPointModel": "time-bucket"
+    },
+    "Red|1|place-pktrm|place-harsq": {
+      "observations": 384,
+      "medianMAESeconds": 60.23,
+      "timeOfDayBaselineMAESeconds": 60.23,
+      "coverage": {
+        "50": 0.6562,
+        "80": 0.8307,
+        "90": 0.8984,
+        "95": 0.9323
+      },
+      "p90PinballSeconds": 27.03,
+      "baselineP90PinballSeconds": 56.97,
+      "selectedPointModel": "time-bucket"
+    }
+  },
+  "baseline": "Median within corridor and two-hour departure bucket",
+  "limitations": "Weekday in-train duration on measured directions only. A two-day holdout does not establish future reliability or whole-trip on-time probability."
+}

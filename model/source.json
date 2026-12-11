@@ -1,0 +1,104 @@
+{
+  "source": "TransitMatters Data Dashboard travel-time API",
+  "endpoint": "https://dashboard-api.labs.transitmatters.org/api/traveltimes/{date}?from_stop={platform_from}&to_stop={platform_to}",
+  "sourceDocumentation": "https://dashboard.transitmatters.org/",
+  "serviceDates": [
+    "2026-03-02",
+    "2026-03-03",
+    "2026-03-04",
+    "2026-03-05",
+    "2026-03-06",
+    "2026-03-09",
+    "2026-03-10",
+    "2026-03-11",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-16",
+    "2026-03-17"
+  ],
+  "fitDates": [
+    "2026-03-02",
+    "2026-03-03",
+    "2026-03-04",
+    "2026-03-05",
+    "2026-03-06",
+    "2026-03-09"
+  ],
+  "calibrationDates": [
+    "2026-03-13"
+  ],
+  "testDates": [
+    "2026-03-16",
+    "2026-03-17"
+  ],
+  "corridorFields": [
+    "route",
+    "from_station",
+    "to_station",
+    "from_platform",
+    "to_platform"
+  ],
+  "corridors": [
+    [
+      "Red",
+      "place-harsq",
+      "place-pktrm",
+      "70067",
+      "70075"
+    ],
+    [
+      "Red",
+      "place-pktrm",
+      "place-sstat",
+      "70075",
+      "70079"
+    ],
+    [
+      "Orange",
+      "place-dwnxg",
+      "place-bbsta",
+      "70020",
+      "70014"
+    ],
+    [
+      "Orange",
+      "place-north",
+      "place-dwnxg",
+      "70026",
+      "70020"
+    ],
+    [
+      "Blue",
+      "place-state",
+      "place-aport",
+      "70042",
+      "70048"
+    ],
+    [
+      "Orange",
+      "place-bbsta",
+      "place-dwnxg",
+      "70015",
+      "70021"
+    ],
+    [
+      "Red",
+      "place-sstat",
+      "place-pktrm",
+      "70080",
+      "70076"
+    ],
+    [
+      "Red",
+      "place-pktrm",
+      "place-harsq",
+      "70076",
+      "70068"
+    ]
+  ],
+  "validationDates": [
+    "2026-03-10",
+    "2026-03-11",
+    "2026-03-12"
+  ]
+}

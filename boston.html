@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101c29">
+ <meta name="description" content="Work back from your Boston arrival deadline using MBTA trains and a transit travel-time model.">
+ <title>Lastlight — Boston departure planner</title>
+ <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d5f566'/%3E%3Cpath d='M8 8h4v13h11v4H8zm9 0h7v4h-7z' fill='%23111e28'/%3E%3C/svg%3E">
+ <link rel="stylesheet" href="./ui/studio.css"><link rel="stylesheet" href="./ui/details.css">
+</head>
+<body><a class="skip" href="#planner">Skip to planner</a>
+<header class="topbar"><div class="topbar-inner app-shell"><a class="brand" href="./" aria-label="Lastlight worldwide planner"><span class="brand-mark" aria-hidden="true">L</span>Lastlight</a>
+<nav class="topnav" aria-label="Main navigation"><a href="./">World planner</a><a href="#planner" aria-current="page">Boston rail</a><a href="#evidence">Model notes</a></nav><span class="zone-clock" id="zone-clock">Boston · ET</span></div></header>
+<main class="app-shell">
+ <section class="hero"><div class="eyebrow"><span class="line-chips" aria-hidden="true"><i></i><i></i><i></i></span>Boston subway</div><h1>When should I <em>leave?</em></h1><p class="lede">Set your arrival deadline. Compare the latest train with a departure that leaves room for delays.</p></section>
+ <div class="workspace" id="planner">
+  <section class="planner panel" aria-labelledby="plan-title"><div class="panel-head"><h2 id="plan-title">Your journey</h2><span class="badge">Boston time</span></div>
+  <form class="panel-body" id="plan-form">
+    <div class="station-stack"><div class="field"><label for="origin">From</label><select id="origin" required></select></div><button id="swap" type="button" class="swap" aria-label="Swap stations" title="Swap stations">⇅</button><div class="field"><label for="destination">To</label><select id="destination" required></select></div></div>
+    <div class="field"><label for="deadline">Arrive at your destination by</label><input id="deadline" type="datetime-local" required><div class="quick-times" aria-label="Set arrival deadline from now"><button type="button" data-offset="45">In 45 min</button><button type="button" data-offset="90">In 90 min</button><button type="button" data-offset="180">In 3 hr</button></div></div>
+    <fieldset class="field margin-field"><legend>Delay allowance</legend><div class="segmented"><label><input type="radio" name="margin" value="typical"><span>Typical</span></label><label><input type="radio" name="margin" value="extra" checked><span>Extra margin</span></label><label><input type="radio" name="margin" value="careful"><span>Most cautious</span></label></div></fieldset>
+    <details class="walk-settings"><summary>Walking time <small id="walk-summary">4 min before · 3 min after</small></summary><div class="field-row"><div class="field"><label for="walk-in">To first platform · min</label><input id="walk-in" type="number" min="0" max="60" value="4" required></div><div class="field"><label for="walk-out">From final platform · min</label><input id="walk-out" type="number" min="0" max="60" value="3" required></div></div></details>
+    <div class="action-row"><button class="primary" id="plan-button" type="submit">Find my departure</button><button id="example" class="secondary" type="button">Try example</button></div>
+    <p id="form-error" class="form-error" role="alert"></p>
+  </form></section>
+  <section class="map-panel panel" aria-labelledby="map-title"><div class="panel-head"><div><p class="eyebrow">Network view</p><h2 id="map-title">Boston rapid transit</h2></div><div class="map-lines" aria-label="Red, Orange and Blue lines"><b>R</b><b>O</b><b>B</b></div></div><div id="route-map" class="route-map"></div><div class="map-caption"><span id="map-caption">Harvard to Park Street</span><span>Schematic · not to scale</span></div></section>
+ </div>
+ <section class="results" id="results" aria-labelledby="result-title" tabindex="-1"><div class="section-title"><div><p class="eyebrow">Departure board</p><h2 id="result-title">Your departure</h2></div><span id="feed-badge" class="badge" role="status">Awaiting data</span></div>
+ <div id="answer" aria-live="polite"><div class="empty-state">Choose a trip to see departure options.</div></div>
+ <div class="result-actions" id="result-actions" hidden><label class="watch"><input type="checkbox" id="watch"> Refresh every minute while open</label><button class="secondary" id="refresh" type="button">Refresh now</button><button class="secondary" id="save-trip" type="button">Save this commute</button></div>
+ <details class="feed-details" id="sources"><summary>Feed status and service alerts</summary><div id="status-detail"><p>No feed request yet.</p></div></details></section>
+ <section id="saved-section" class="saved-section" hidden><div class="section-title"><h2>Saved commutes</h2><span class="muted">On this device</span></div><div id="saved-list"></div></section>
+ <section id="evidence" class="evidence" aria-labelledby="evidence-title"><div class="section-title"><div><p class="eyebrow">Model notes</p><h2 id="evidence-title">Where the margin comes from</h2></div></div><div class="evidence-grid"><article><h3>Train times</h3><p>Lastlight matches MBTA predictions to scheduled trips. At a transfer, it checks whether there is time to reach the second platform. Add your walk at both ends.</p><a href="https://api-v3.mbta.com/" rel="noreferrer">MBTA data source</a></article><article><h3>Travel-time model</h3><p id="model-copy">The model estimates time spent on the train for supported station pairs. Other pairs use a labelled timetable allowance.</p><a id="model-link" href="./model/model-card.json" download>Download model card</a></article><article><h3>What the numbers mean</h3><p>Typical, Extra margin and Most cautious use the 50th, 80th and 90th percentile ride estimates on covered segments. A complete journey can still miss a connection. Service alerts deserve a separate check.</p></article></div></section>
+</main><footer class="app-shell"><strong>Lastlight</strong><span>Independent project using MBTA data. All times in Boston.</span></footer>
+<script type="module" src="./ui/app.mjs"></script></body></html>
