@@ -77,6 +77,7 @@ export function setupWorkspace(atlas) {
     btn.replaceChildren(icon(on?'collapse':'expand'));btn.setAttribute('aria-pressed',String(on));btn.setAttribute('aria-label',label);btn.title=label;
     requestAnimationFrame(()=>atlas.invalidate());
   }
+  byId('open-journey-map').onclick=()=>{expandMap(true);byId('expand-map').focus({preventScroll:true})};
   byId('expand-map').onclick=()=>expandMap(byId('expand-map').getAttribute('aria-pressed')!=='true');
   byId('trip-chip').onclick=()=>open('departure');
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&byId('expand-map').getAttribute('aria-pressed')==='true'){expandMap(false);byId('expand-map').focus()}});

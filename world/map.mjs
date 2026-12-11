@@ -12,12 +12,18 @@ const rad=Math.PI/180;
 function paintGlobe(canvas,rings,lat,lon){
  const c=canvas.getContext('2d'),s=canvas.width/2,r=s-5,phi=lat*rad;
  function project(x,y){const a=(x-lon)*rad,b=y*rad,cos=Math.cos(b);return [s+r*cos*Math.sin(a),s-r*(Math.cos(phi)*Math.sin(b)-Math.sin(phi)*cos*Math.cos(a)),Math.sin(phi)*Math.sin(b)+Math.cos(phi)*cos*Math.cos(a)]}
- c.clearRect(0,0,s*2,s*2);c.save();c.beginPath();c.arc(s,s,r,0,2*Math.PI);c.fillStyle='#243d49';c.fill();c.clip();
+ c.clearRect(0,0,s*2,s*2);c.save();c.beginPath();c.arc(s,s,r,0,2*Math.PI);const ocean=c.createRadialGradient(s*.58,s*.42,1,s*1.05,s*1.08,r*1.37);
+ ocean.addColorStop(0,'#56788b');ocean.addColorStop(.48,'#2a465d');ocean.addColorStop(1,'#0f1c31');
+ c.fillStyle=ocean;c.fill();c.clip();
  const line=(points,color,width)=>{c.beginPath();let on=false;for(const [x,y] of points){const [a,b,z]=project(x,y);if(z<=0){on=false;continue}if(on)c.lineTo(a,b);else c.moveTo(a,b);on=true}c.strokeStyle=color;c.lineWidth=width;c.stroke()};
- for(let y=-60;y<=60;y+=30)line(Array.from({length:181},(_,i)=>[-180+i*2,y]),'#42616b',1);
- for(let x=-180;x<180;x+=30)line(Array.from({length:91},(_,i)=>[x,-90+i*2]),'#42616b',1);
- for(const ring of rings)line(ring,'#bad7c0',1.65);
- c.fillStyle='#ddff63';c.beginPath();c.arc(s,s,4,0,2*Math.PI);c.fill();c.restore();
+ for(let y=-60;y<=60;y+=30)line(Array.from({length:181},(_,i)=>[-180+i*2,y]),'#77929d88',1);
+ for(let x=-180;x<180;x+=30)line(Array.from({length:91},(_,i)=>[x,-90+i*2]),'#77929d88',1);
+ for(const ring of rings)line(ring,'#c4e6cd',1.75);
+ const shade=c.createRadialGradient(s*.62,s*.60,r*.25,s,s,r);
+ shade.addColorStop(0,'#d9ffec0a');shade.addColorStop(.70,'#14182d00');shade.addColorStop(1,'#0b142f70');
+ c.fillStyle=shade;c.fillRect(0,0,s*2,s*2);
+ c.strokeStyle='#dcff8266';c.lineWidth=2;c.beginPath();c.arc(s,s,8,0,2*Math.PI);c.stroke();
+ c.fillStyle='#deff8b';c.beginPath();c.arc(s,s,3.3,0,2*Math.PI);c.fill();c.restore();
 }
 export function unwrapGeometry(points){
  let prev=null;

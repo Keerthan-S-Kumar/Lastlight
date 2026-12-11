@@ -73,10 +73,31 @@ function syncMode(){
  $('custom').hidden=!custom();ctrlGoogle();
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===$('travel-mode').value));
 }
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
- $('travel-mode').value=b.dataset.mode;syncMode();invalidate();
- for(const preset of document.querySelectorAll('[data-city]'))preset.setAttribute('aria-pressed','false');
-};
+const modeButtons=[...document.querySelectorAll('.modes [data-mode]')];
+let modeHintTimer;
+function hideModeHints(){
+ clearTimeout(modeHintTimer);
+ for(const button of modeButtons)delete button.dataset.hint;
+}
+for(const [index,button] of modeButtons.entries()){
+ button.onclick=()=>{
+  if($('travel-mode').value===button.dataset.mode)return;
+  $('travel-mode').value=button.dataset.mode;syncMode();invalidate();
+  for(const preset of document.querySelectorAll('[data-city]'))preset.setAttribute('aria-pressed','false');
+ };
+ button.onpointerenter=()=>{delete button.dataset.dismissed};
+ button.onfocus=()=>{delete button.dataset.dismissed};
+ button.onpointerup=event=>{
+  if(event.pointerType!=='touch')return;
+  hideModeHints();button.dataset.hint='';modeHintTimer=setTimeout(hideModeHints,1400);
+ };
+ button.onkeydown=event=>{
+  if(event.key==='Escape'){hideModeHints();button.dataset.dismissed='';return}
+  const next={ArrowRight:index+1,ArrowLeft:index-1,Home:0,End:modeButtons.length-1}[event.key];
+  if(next===undefined)return;
+  event.preventDefault();const target=modeButtons[(next+modeButtons.length)%modeButtons.length];target.focus();target.click();
+ };
+}
 $('travel-mode').onchange=()=>{syncMode();invalidate()};$('when').oninput=invalidate;$('margin').onchange=invalidate;
 $('delay').onchange=invalidate;
 $('zone').onchange=()=>{setZone($('zone').value);invalidate()};
