@@ -1,3 +1,5 @@
+import {setupWorkspace,eventCard} from './workspace.mjs';
+import {nearbyRoadNotices} from './conditions.mjs';
 import {metroNotices} from './bengaluru/notices.mjs';
 import {predictAllowance} from './personal-model.mjs';
 import {createAtlas} from './map.mjs';
@@ -12,6 +14,8 @@ const ends={from:null,to:null},placeJobs={from:0,to:0};
 const box=$('answer'),logsKey='lastlight.legs.v1';
 let activeJob=0,request=null,fromZone,toZone;
 const atlas=createAtlas($('atlas'),{onPick:(side,p)=>choose(side,p)});
+const workspace=setupWorkspace(atlas);
+loadBengaluru().then(data=>atlas.setNetwork(data)).catch(()=>{$('network').disabled=true;$('network').title='Metro overlay unavailable'});
 const zoneList=new Set(['UTC','Asia/Kolkata',...(Intl.supportedValuesOf?.('timeZone')||[])]);
 function setZone(z){
  if(!zoneList.has(z))zoneList.add(z);
@@ -26,14 +30,14 @@ function ctrlGoogle(){
  else {a.href=googleDirections(ends.from,ends.to,mode);a.textContent='Open in Google Maps'}
 }
 function invalidate(){
- activeJob++;request?.abort();request=null;$('board').hidden=true;$('plan').disabled=false;$('form-status').textContent='';
+ activeJob++;request?.abort();request=null;$('trip-chip').hidden=true;$('board').hidden=true;$('plan').disabled=false;$('form-status').textContent='';
  $('map-note').textContent='Choose a mode and plan to see the route.';ctrlGoogle();atlas.show(ends);
 }
 function choose(side,p,auto=true){
  placeJobs[side]++;ends[side]=p;$(side+'-query').value=p.name;$(side+'-choices').replaceChildren();
- if(side==='to'){toZone=placeZone(p);setZone(toZone)}else fromZone=placeZone(p);
+ if(side==='to'){toZone=placeZone(p);setZone(toZone)}else {fromZone=placeZone(p);workspace.setZone(fromZone)}
  if(auto){for(const b of document.querySelectorAll('[data-city]'))b.setAttribute('aria-pressed','false');invalidate()}
- $('city-context').textContent=isLocal()?'Bengaluru, India':'Worldwide journey planner';
+ $('city-context').textContent=isLocal()?'Bengaluru, India':(ends.to?.name || ends.from?.name || 'World map');
 }
 async function find(side){
  const q=$(side+'-query').value.trim(),slot=$(side+'-choices'),version=++placeJobs[side];
@@ -64,11 +68,20 @@ function legRow(mode='bus',time=25){
  del.onclick=()=>{row.remove();invalidate()};row.append(sel,duration,del);$('legs').append(row);
 }
 $('add-leg').onclick=()=>{legRow();invalidate()};$('legs').oninput=invalidate;
-const custom=()=>$('travel-mode').value==='custom';function syncMode(){$('custom').hidden=!custom();ctrlGoogle()}
+const custom=()=>$('travel-mode').value==='custom';
+function syncMode(){
+ $('custom').hidden=!custom();ctrlGoogle();
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===$('travel-mode').value));
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
+ $('travel-mode').value=b.dataset.mode;syncMode();invalidate();
+ for(const preset of document.querySelectorAll('[data-city]'))preset.setAttribute('aria-pressed','false');
+};
 $('travel-mode').onchange=()=>{syncMode();invalidate()};$('when').oninput=invalidate;$('margin').onchange=invalidate;
+$('delay').onchange=invalidate;
 $('zone').onchange=()=>{setZone($('zone').value);invalidate()};
 function preset(id){
- const item=cityTrips[id];choose('from',item.from,false);choose('to',item.to,false);$('travel-mode').value=item.mode;
+ $('delay').value='0';const item=cityTrips[id];choose('from',item.from,false);choose('to',item.to,false);$('travel-mode').value=item.mode;
  let deadline=Date.now()+(id==='airport'?210:90)*minute;
  const wall=wallTime(deadline,toZone);$('when').value=wall.slice(11,13)<'06'?wall.slice(0,11)+'08:30':wall;
  for(const b of document.querySelectorAll('[data-city]'))b.setAttribute('aria-pressed',String(b.dataset.city===id));
@@ -91,6 +104,7 @@ $('log-form').onsubmit=e=>{e.preventDefault();const row={mode:$('log-mode').valu
 function line(left,right){const div=make('div',undefined,'result-line');div.append(make('span',left),make('span',right));return div}
 function link(text,url){const a=make('a',text);a.href=url;a.target='_blank';a.rel='noopener';return a}
 function showResult(plan,zone,deadline,source,detail,steps,geometry){
+ $('trip-chip').hidden=false;$('chip-time').textContent=shortTime(Math.floor(plan.leave/minute)*minute,fromZone);
  const hero=make('div',undefined,'result-hero'),left=make('div'),right=make('div');left.append(make('p','Leave by','kicker'),make('h3',shortTime(Math.floor(plan.leave/minute)*minute,fromZone),'big-time'),make('p',localStamp(plan.leave,fromZone),'subtle'));
  right.append(make('strong',ends.from.name+' to '+ends.to.name),make('p','Arrival deadline · '+localStamp(deadline,zone),'subtle'));hero.append(left,right);box.append(hero);
  if(plan.leave<Date.now())box.append(make('p','This departure has passed. Choose a later deadline to plan from now.','result-note'));
@@ -98,8 +112,34 @@ function showResult(plan,zone,deadline,source,detail,steps,geometry){
 }
 function offerManual(message){
  box.append(make('h3','Plan this connection'),make('p',message,'result-note'));
- const a=link('Check transit on Google Maps',googleDirections(ends.from,ends.to,'transit')),b=make('button','Enter my legs','quiet');b.onclick=()=>{$('travel-mode').value='custom';syncMode();invalidate();$('custom').scrollIntoView({block:'center'});$('custom').querySelector('select')?.focus()};
+ const a=link('Check transit on Google Maps',googleDirections(ends.from,ends.to,'transit')),b=make('button','Enter my legs','quiet');b.onclick=()=>{$('travel-mode').value='custom';syncMode();invalidate();workspace.open('journey');$('custom').querySelector('select')?.focus()};
  box.append(a,document.createTextNode('  '),b,make('p','Set the arrival deadline again when opening Google Maps.','result-note'));
+}
+function offerRoadComparison(job,deadline,level,opts){
+ const section=make('section',undefined,'comparison');
+ const button=make('button','Compare 2- and 4-wheeler departures','quiet');
+ const output=make('div');output.setAttribute('aria-live','polite');section.append(button,output);box.append(section);
+ button.onclick=async()=>{
+  button.disabled=true;output.textContent='Checking motorcycle and car routes…';
+  const samples=logs(),from=ends.from,to=ends.to;
+  const values=await Promise.all(['motorcycle','drive'].map(async mode=>{
+   try{const road=await roadRoute(from,to,mode,opts);
+    const result=workBack([{mode,baseMinutes:road.durationMinutes}],deadline,samples,level);
+    return {mode,road,result};
+   }catch(error){return {mode,error:error.message}}
+  }));
+  if(job!==activeJob)return;
+  output.replaceChildren(make('p','Departures use the same deadline and allowances. Traffic reports are available in the Traffic tab.','hint'));
+  for(const {mode,road,result,error} of values){
+   const row=make('div',undefined,'compare-row');
+   if(error){row.append(make('strong',modes[mode]),make('span',error));output.append(row);continue}
+   const open=make('button','View '+(mode==='drive'?'car':'motorcycle')+' route','quiet');
+   open.onclick=()=>{$('travel-mode').value=mode;syncMode();invalidate();plan()};
+   row.append(make('strong',modes[mode]+' · '+shortTime(result.leave,fromZone)),make('span',road.distanceKm.toFixed(1)+' km · '+Math.ceil(road.durationMinutes)+' min travel + '+result.margin+' min margin'),open);
+   output.append(row);
+  }
+  button.disabled=false;button.textContent='Refresh comparison';
+ };
 }
 async function plan(focus=true){
  if(!ends.from||!ends.to){$('form-status').textContent='Choose both places from search results or drop two map pins.';return}
@@ -107,12 +147,13 @@ async function plan(focus=true){
  const z=$('zone').value,target=resolveTime($('when').value,z);
  if(!target||target.ms<=Date.now()){ $('form-status').textContent=target?'Choose a future arrival deadline.':'Enter a valid local time. This minute may be skipped by a clock change.';return}
  const mode=$('travel-mode').value,level=$('margin').value,deadline=target.ms,id=++activeJob;request?.abort();request=new AbortController();
- const opts={signal:request.signal};$('plan').disabled=true;$('board').hidden=false;box.replaceChildren(make('p','Finding your departure…'));$('form-status').textContent='';
- if(focus){$('board').focus({preventScroll:true});$('board').scrollIntoView({block:'start',behavior:'smooth'})}
+ const delayMinutes=Number($('delay').value),routingDeadline=deadline-delayMinutes*minute;
+ const opts={signal:request.signal};$('plan').disabled=true;$('trip-chip').hidden=true;$('board').hidden=false;box.replaceChildren(make('p','Finding your departure…'));$('form-status').textContent='';
+ if(focus)workspace.open('departure');
  try{
   if(mode==='transit'){
    let buffer={typical:0,extra:5,careful:12}[level],personal=false;
-   const local=isLocal(),cutoff=deadline-buffer*minute;
+   const local=isLocal(),cutoff=routingDeadline-buffer*minute;
    const data=local?await loadBengaluru():null;
    if(id!==activeJob)return;
    let trip=local?bengaluruRoute(data,ends.from,ends.to,cutoff):await transitRoute(ends.from,ends.to,cutoff,opts);
@@ -120,7 +161,7 @@ async function plan(focus=true){
     const estimates=trip.legs.filter(l=>l.mode==='Metro'||l.mode==='Bus').map(l=>predictAllowance(logs(),{mode:l.mode.toLowerCase(),baseMinutes:(l.arrival-l.departure)/minute,level}));
     if(estimates.some(e=>e.learned)){
      const suggested=estimates.reduce((sum,e)=>sum+(e.learned?e.minutes:0),0);
-     if(suggested>buffer){buffer=suggested;personal=true;trip=bengaluruRoute(data,ends.from,ends.to,deadline-buffer*minute)}
+     if(suggested>buffer){buffer=suggested;personal=true;trip=bengaluruRoute(data,ends.from,ends.to,routingDeadline-buffer*minute)}
     }
    }
    if(id!==activeJob)return;box.replaceChildren();
@@ -128,6 +169,8 @@ async function plan(focus=true){
    const steps=trip.legs.map(l=>line(l.mode+(l.line&&l.mode!=='Walk'?' · '+l.line:'')+' · '+l.from+' to '+l.to,shortTime(l.departure,trip.timeZone)+' – '+shortTime(l.arrival,trip.timeZone)));
    const detail=buffer+(personal?' min deadline reserve informed by your past rides. Planned arrival ':' min deadline reserve. Planned arrival ')+localStamp(trip.arrival,trip.timeZone)+(trip.provider==='blr'?'. Walking and station times are estimated.':'.');
    showResult({leave:trip.departure},z,deadline,trip.source,detail,steps,trip.geometry||[]);
+   const paths=trip.legs.filter(l=>['Walk','Bus','Transfer'].includes(l.mode)).map(l=>l.geometry||[]);
+   for(const event of nearbyRoadNotices(paths,trip.departure,deadline))box.append(eventCard(event,true));
    const credit=make('p',undefined,'source-credit');credit.append(link(trip.attribution||trip.source,trip.provider==='blr'?'./world/bengaluru/sources.html':trip.sourceURL));box.append(credit);
    if(local&&trip.legs.some(l=>l.mode==='Metro')){
     const action=make('button','Check Metro service notices','quiet'),out=make('div');out.setAttribute('role','status');box.append(action,out);
@@ -141,15 +184,22 @@ async function plan(focus=true){
    let legs,road;
    if(custom())legs=[...$('legs').children].map(row=>({mode:row.querySelector('select').value,baseMinutes:row.querySelector('input').valueAsNumber}));
    else {road=await roadRoute(ends.from,ends.to,mode,opts);legs=[{mode,baseMinutes:road.durationMinutes}]}
-   if(id!==activeJob)return;const result=workBack(legs,deadline,logs(),level);box.replaceChildren();
+   if(id!==activeJob)return;const result=workBack(legs,routingDeadline,logs(),level);box.replaceChildren();
    const source=road?modes[mode]+' · '+road.distanceKm.toFixed(1)+' km · road estimate':'Multi-leg estimate · your durations';
    const steps=result.items.map(l=>line(modes[l.mode]+' · '+Math.ceil(l.baseMinutes)+' min + '+l.minutes+' min margin',shortTime(l.leave,z)+' – '+shortTime(l.arrive,z)));
    showResult(result,z,deadline,source,result.margin+' min total allowance. Leg times below in '+z+'.',steps,road?.geometry||[]);
-   box.append(make('p',road?'Road duration uses mapped streets and typical speeds. Live traffic is outside this estimate.':'Check timetables and minimum connection times for booked services.','result-note'));
+   if(road){
+    for(const event of nearbyRoadNotices([road.geometry],result.leave,deadline))box.append(eventCard(event,true));
+    box.append(link(road.source,road.sourceURL));
+    const traffic=make('button','Check live traffic','quiet');traffic.onclick=()=>workspace.open('traffic');box.append(traffic);
+   }
+   box.append(make('p',road?'Road duration uses typical speeds. Check current traffic before leaving.':'Check timetables and minimum connection times for booked services.','result-note'));
    for(const item of result.items.filter(i=>i.mode!=='transfer'))box.append(make('p',modes[item.mode]+' · '+item.method+' · '+item.count+' comparable recorded trips.','source-credit'));
   }
+  if(!custom())offerRoadComparison(id,routingDeadline,level,opts);
+  if(delayMinutes)box.append(make('p',delayMinutes+' min reserved for the known delay you entered.','result-note'));
   if(target.ambiguous)box.append(make('p','This clock time occurs twice. The deadline uses the first occurrence still in the future.','result-note'));
  }catch(e){if(id!==activeJob)return;box.replaceChildren();if(mode==='transit')offerManual(e.message);else box.append(make('h3','Route unavailable'),make('p',e.message,'result-note'),link('Open this journey in Google Maps',$('maps-link').href));}
  finally{if(id===activeJob)$('plan').disabled=false}
 }
-$('plan').onclick=()=>plan();legRow('walk',8);legRow('bus',25);showLogs();preset('bengaluru');plan(false);
+$('plan').onclick=()=>plan();legRow('walk',8);legRow('bus',25);showLogs();preset('bengaluru');plan(false);workspace.syncHash();

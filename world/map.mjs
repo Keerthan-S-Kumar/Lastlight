@@ -30,6 +30,8 @@ export function createAtlas(container,{onPick}){
  div.className='ll-map';globe.className='globe-locator';globe.title='Show world or fit journey';globe.setAttribute('aria-label',globe.title);canvas.width=canvas.height=156;globe.append(canvas);state.className='map-state';state.setAttribute('role','status');state.hidden=true;container.replaceChildren(div,globe,state);
  const map=L.map(div,{minZoom:2,maxZoom:19,scrollWheelZoom:false,zoomControl:true}).setView([12.97,77.59],12);
  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+ const network=L.layerGroup().addTo(map),eventLayer=L.layerGroup().addTo(map);
+ const networkPane=map.createPane('network');networkPane.style.zIndex='385';
  let points=L.layerGroup().addTo(map),bounds=null,picking=null,rings=[],world=false,errors=0,successes=0;
  function paint(){const p=map.getCenter();paintGlobe(canvas,rings,p.lat,p.lng)}
  land().then(v=>{rings=v;paint()});map.on('moveend',paint);paint();
@@ -38,15 +40,56 @@ export function createAtlas(container,{onPick}){
  tiles.on('tileload',()=>{successes++;if(!picking)say('')});
  function select(p){if(!picking)return;const side=picking;picking=null;say('');div.style.cursor='';const lon=((p.lng+180)%360+360)%360-180;onPick(side,{name:'Map pin '+p.lat.toFixed(4)+', '+lon.toFixed(4),lat:p.lat,lon})}
  map.on('click',e=>select(e.latlng));div.addEventListener('keydown',e=>{if(e.key==='Enter'&&picking){e.preventDefault();select(map.getCenter())}if(e.key==='Escape'){picking=null;say('');div.style.cursor=''}});
- function fit(){if(bounds?.isValid())map.fitBounds(bounds,{padding:[36,36],maxZoom:15,animate:false})}
+ function fit(){if(bounds?.isValid()){
+  const small=map.getSize().y<270;
+  map.fitBounds(bounds,{paddingTopLeft:small?[26,18]:[52,55],paddingBottomRight:small?[26,12]:[52,55],maxZoom:15,animate:false});
+ }}
+ let availableLines=null;
+ function setNetwork(data){
+  if(availableLines===data)return;
+  availableLines=data;network.clearLayers();
+  const colors={Green:'#36b887',Purple:'#a18aeb',Pink:'#e884b1',Yellow:'#cda649'};
+  const paths=new Set(),stations=new Set();
+  for(const [kind,line,,sequence] of data.patterns){
+   if(kind!=='Metro')continue;
+   const color=colors[line]||'#8498b2';
+   for(let i=0;i<sequence.length;i++){
+    const id=sequence[i][0],stop=data.stops[id],point=[stop[1],stop[2]];
+    if(i){
+     const other=sequence[i-1][0],key=[id,other].sort().join('|')+line;
+     if(!paths.has(key)){paths.add(key);L.polyline([data.stops[other].slice(1,3),point],{pane:'network',color,weight:3,opacity:.73,interactive:false}).addTo(network)}
+    }
+    if(!stations.has(id)){
+     stations.add(id);
+     const station=L.circleMarker(point,{pane:'network',radius:3.8,color,weight:1.6,fillColor:'#253244',fillOpacity:1}).addTo(network);
+     const label=document.createElement('span');label.textContent=stop[0]+' · '+line+' Line';station.bindTooltip(label);
+    }
+   }
+  }
+ }
+ new ResizeObserver(()=>{if(div.clientWidth && div.clientHeight){map.invalidateSize({pan:false});if(!world&&!picking)fit()}}).observe(div);
  globe.onclick=()=>{world=!world;if(world)map.setView(map.getCenter(),2,{animate:false});else fit()};
- return {show({from,to,geometry=[]}){
+ let eventKey='';
+ function setEvents(events){
+  const key=events.map(e=>e.id).join(',');
+  if(eventKey===key)return;
+  eventKey=key;eventLayer.clearLayers();
+  for(const e of events){
+   const link=document.createElement('a');link.href=e.source;link.target='_blank';link.rel='noopener';link.textContent='Police advisory';
+   const popup=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('p');
+   title.textContent=e.title;detail.textContent=e.description+' '+e.dates+'.';popup.append(title,detail,link);
+   L.marker([e.center[1],e.center[0]],{title:e.title,alt:'Road advisory: '+e.title,zIndexOffset:-50,
+    icon:L.divIcon({className:'notice-pin',html:'<b aria-hidden="true">!</b>',iconSize:[22,22],iconAnchor:[11,11]})})
+    .addTo(eventLayer).bindPopup(popup);
+  }
+ }
+ return {setEvents,setNetwork, toggleNetwork(on){if(on)network.addTo(map);else network.remove()}, center(){const c=map.getCenter();return {lat:c.lat,lon:((c.lng+540)%360)-180,zoom:map.getZoom()}},show({from,to,geometry=[]}){
   points.clearLayers();const overlay=unwrapGeometry(geometry),pinned=[];
   for(const [p,label] of [[from,'A'],[to,'B']])if(p){const ref=label==='A'?overlay[0]?.[1]:overlay.at(-1)?.[1]??pinned[0]?.[1];const lng=Number.isFinite(ref)?p.lon+360*Math.round((ref-p.lon)/360):p.lon;const pos=[p.lat,lng];pinned.push(pos);
    const marker=L.marker(pos,{title:p.name,icon:L.divIcon({className:'ll-pin',html:'<span class="pin-label '+(label==='B'?'end':'')+'"><b>'+label+'</b></span>',iconSize:[30,30],iconAnchor:[15,29]})}).addTo(points);
    const tip=document.createElement('span');tip.textContent=p.name;marker.bindTooltip(tip);
   }
-  if(overlay.length>1){L.polyline(overlay,{color:'#fff',weight:8,opacity:.85}).addTo(points);L.polyline(overlay,{color:'#4d409d',weight:4,opacity:.96}).addTo(points)}
+  if(overlay.length>1){L.polyline(overlay,{className:'route-case',weight:9,opacity:.85,interactive:false}).addTo(points);L.polyline(overlay,{className:'route-stroke',weight:4.5,opacity:.96,interactive:false}).addTo(points)}
   bounds=L.latLngBounds([...overlay,...pinned]);world=false;fit();
  },pick(side){picking=side;div.style.cursor='crosshair';say('Choose '+(side==='from'?'the starting point':'the destination')+' on the map, or pan and press Enter.');div.focus()},invalidate(){map.invalidateSize()},destroy(){map.remove()}};
 }

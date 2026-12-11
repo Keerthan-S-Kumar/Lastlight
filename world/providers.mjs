@@ -3,6 +3,7 @@ import {swissBorder} from './swiss-boundary.mjs';
 const minute=60_000;
 const agencies={
   photon:{name:'Photon',ttl:60*minute,gap:1100},
+  valhalla:{name:'FOSSGIS motorcycle routing',ttl:30*minute,gap:1100},
   osrm:{name:'FOSSGIS routing',ttl:30*minute,gap:1100},
   swiss:{name:'Swiss public transport',ttl:minute,gap:1100},
   tfl:{name:'Transport for London',ttl:minute,gap:1300},
@@ -100,7 +101,19 @@ const routeProfiles={walk:'foot',bike:'bike',drive:'car'};
 const pathPoints=arr=>Array.isArray(arr)?arr.filter(p=>Array.isArray(p)&&validPoint({lon:p[0],lat:p[1]})).map(p=>[p[0],p[1]]):[];
 export async function roadRoute(from,to,mode,options={}){
   points(from,to);
-  if(!Object.hasOwn(routeProfiles,mode))throw Error('Choose walking, cycling or driving.');
+  if(mode==='motorcycle'){
+    const url=new URL('https://valhalla1.openstreetmap.de/route');
+    const locations=[from,to].map(({lat,lon})=>({lat,lon,search_cutoff:1000}));
+    url.searchParams.set('json',JSON.stringify({locations,costing:'motorcycle',units:'kilometers',shape_format:'polyline6',directions_type:'none'}));
+    const packet=await requestJson('valhalla',url,options),trip=packet.trip;
+    const geometry=(trip?.legs||[]).flatMap(leg=>decodeLine(leg.shape));
+    if(!(trip?.summary?.time>0)||!(trip.summary.length>0)||geometry.length<2)
+      throw Error('No motorcycle route was returned. Try points on accessible streets.');
+    return {mode,durationMinutes:trip.summary.time/60,distanceKm:trip.summary.length,geometry,
+      source:'FOSSGIS · Valhalla motorcycle profile',sourceURL:'https://valhalla.openstreetmap.de/',provider:'valhalla',liveTraffic:false,
+      attribution:'© OpenStreetMap contributors'};
+  }
+  if(!Object.hasOwn(routeProfiles,mode))throw Error('Choose walking, cycling, motorcycle or car.');
   const url=new URL('https://routing.openstreetmap.de/routed-'+routeProfiles[mode]+'/route/v1/driving/'+geoPoints(from)+';'+geoPoints(to));
   // OSRM selects its profile through the server instance. Bound snapping to avoid routing across seas or to distant roads.
   const radius=mode==='drive'?1500:600;
@@ -114,7 +127,7 @@ export async function roadRoute(from,to,mode,options={}){
 }
 export function googleDirections(from,to,mode='transit'){
   points(from,to);
-  const modes={transit:'transit',bus:'transit',rail:'transit',tram:'transit',walk:'walking',bike:'bicycling',drive:'driving'};
+  const modes={transit:'transit',bus:'transit',rail:'transit',tram:'transit',walk:'walking',bike:'bicycling',motorcycle:'two-wheeler',drive:'driving'};
   const url=new URL('https://www.google.com/maps/dir/');
   url.search=new URLSearchParams({api:'1',origin:endpoints(from),destination:endpoints(to),travelmode:modes[mode]||'transit'});
   return url.href;

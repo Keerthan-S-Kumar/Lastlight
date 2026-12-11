@@ -1,5 +1,5 @@
 import {predictAllowance} from './personal-model.mjs';
-export const modes={walk:'Walking',bike:'Cycling',drive:'Driving',bus:'Bus',metro:'Metro',tram:'Tram',rail:'Rail',ferry:'Ferry',flight:'Flight',transfer:'Check-in / transfer',other:'Other'};
+export const modes={walk:'Walking',bike:'Cycling',motorcycle:'Motorcycle',drive:'Car',bus:'Bus',metro:'Metro',tram:'Tram',rail:'Rail',ferry:'Ferry',flight:'Flight',transfer:'Check-in / transfer',other:'Other'};
 const minute=60000;
 export function workBack(legs,deadline,samples,level){
  if(!Number.isFinite(deadline)||!legs.length)throw Error('Choose an arrival deadline and at least one leg.');
