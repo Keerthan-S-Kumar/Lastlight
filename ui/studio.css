@@ -211,7 +211,7 @@ summary {cursor:pointer}
 .map-controls button:hover:not(:disabled) {color:var(--acid);background:#28373d}
 .map-controls button:focus-visible {position:relative;outline-offset:-3px}
 .network-svg {align-self:stretch}
-.network-svg.is-zoomed {touch-action:none;cursor:grab}
+.network-svg {touch-action:none}.network-svg.is-zoomed {cursor:grab}
 .network-svg.is-zoomed:active {cursor:grabbing}
 footer.app-shell {display:flex;justify-content:space-between;align-items:center;gap:16px}
 footer strong {font-family:var(--display);font-size:1.1rem;letter-spacing:-.04em;color:var(--text)}

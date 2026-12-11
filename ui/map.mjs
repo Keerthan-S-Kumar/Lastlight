@@ -141,7 +141,8 @@ export function renderMap(container,paths=[]){
     const b=document.createElement('button');b.type='button';b.textContent=symbol;b.title=title;b.setAttribute('aria-label',title);controls.append(b);return b;
   };
   const zoomOut=button('−','Zoom out'),zoomIn=button('+','Zoom in'),reset=button('⤢','Fit network');
-  let zoom=1,cx=377,cy=225,drag=null;
+  let zoom=1,cx=377,cy=225;
+  const pointers=new Map();
   const bounded=(v,min,max)=>Math.max(min,Math.min(v,max));
   function show(){
     const w=754/zoom,h=450/zoom;
@@ -156,22 +157,42 @@ export function renderMap(container,paths=[]){
   zoomOut.onclick=()=>{zoom=Math.max(1,zoom-.5);show()};
   reset.onclick=()=>{zoom=1;show()};
   svg.tabIndex=0;svg.setAttribute('aria-label','Boston station map. Use the zoom controls and arrow keys to explore.');
+  function zoomAt(factor,clientX,clientY){
+    const rect=svg.getBoundingClientRect(),screenScale=Math.min(rect.width/754,rect.height/450);
+    const next=bounded(zoom*factor,1,3);
+    if(screenScale && Number.isFinite(clientX)){
+      const change=(1/zoom-1/next)/screenScale;
+      cx+=(clientX-rect.left-rect.width/2)*change;cy+=(clientY-rect.top-rect.height/2)*change;
+    }
+    zoom=next;show();
+  }
+  svg.addEventListener('wheel',e=>{
+    e.preventDefault();zoomAt(Math.exp(-bounded(e.deltaY*(e.deltaMode===1?16:1),-160,160)*.003),e.clientX,e.clientY);
+  },{passive:false});
   svg.onkeydown=e=>{
+    if(['+','=','-','Home'].includes(e.key)){
+      e.preventDefault();if(e.key==='Home')reset.click();else zoomAt(e.key==='-'?.8:1.25);return;
+    }
     if(zoom===1||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();const amount=45/zoom;
     if(e.key==='ArrowLeft')cx-=amount;if(e.key==='ArrowRight')cx+=amount;
     if(e.key==='ArrowUp')cy-=amount;if(e.key==='ArrowDown')cy+=amount;show();
   };
+  function distance(){const [a,b]=pointers.values();return b?Math.hypot(a.x-b.x,a.y-b.y):0}
   svg.onpointerdown=e=>{
-    if(zoom===1||e.button!==0)return;
-    drag=[e.clientX,e.clientY,cx,cy];svg.setPointerCapture(e.pointerId);
+    if(e.button!==0)return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);
   };
   svg.onpointermove=e=>{
-    if(!drag)return;
-    const rect=svg.getBoundingClientRect(),scale=Math.min(rect.width/754,rect.height/450)*zoom;
-    if(!scale)return;
-    cx=drag[2]-(e.clientX-drag[0])/scale;cy=drag[3]-(e.clientY-drag[1])/scale;show();
+    const old=pointers.get(e.pointerId);if(!old)return;
+    const before=distance();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===2&&before>1){
+      const [a,b]=pointers.values();zoomAt(distance()/before,(a.x+b.x)/2,(a.y+b.y)/2);return;
+    }
+    if(pointers.size!==1||zoom===1)return;
+    const rect=svg.getBoundingClientRect(),scale=Math.min(rect.width/754,rect.height/450)*zoom;if(!scale)return;
+    cx-=(e.clientX-old.x)/scale;cy-=(e.clientY-old.y)/scale;show();
   };
-  svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=()=>{drag=null};
+  svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=e=>pointers.delete(e.pointerId);
   show();fig.append(svg,controls);container.replaceChildren(fig);
 }

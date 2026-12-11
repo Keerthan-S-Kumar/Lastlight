@@ -1,12 +1,46 @@
 <!doctype html>
 <html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10131e"><meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="description" content="Explore Bengaluru, check traffic and service alerts, and find when to leave by metro, bus, car or two-wheeler."><title>Lastlight — Bengaluru departure planner</title>
-<link rel="icon" href="./world/mark.svg"><link rel="stylesheet" href="./world/map.css"><link rel="stylesheet" href="./world/desk.css"></head>
-<body><a class="skip" href="#journey">Skip to planner</a>
-<header class="topbar"><a class="brand" href="./" aria-label="Lastlight home"><img src="./world/mark.svg" alt="">Lastlight<span class="brand-period">.</span></a><span class="header-rule"></span><span class="header-descriptor">Journey planner</span><div class="top-tools"><span class="time-chip"><i data-icon="clock"></i><span id="local-clock">Bengaluru time</span></span><button class="icon-btn" id="theme" title="Switch to light mode" aria-label="Switch to light mode"><i data-icon="sun"></i></button></div></header>
-<main class="desk">
-<nav class="rail" aria-label="Workspace"><button data-view="journey" aria-current="page"><i data-icon="route"></i><span>Plan</span></button><button data-view="departure"><i data-icon="ticket"></i><span>Trip</span></button><button data-view="traffic"><i data-icon="pulse"></i><span>Traffic</span></button><button data-view="history"><i data-icon="history"></i><span>Log</span></button><button data-view="coverage"><i data-icon="layers"></i><span>Coverage</span></button></nav>
-<div class="sheet">
+<meta name="description" content="Explore Bengaluru, check traffic and service alerts, and find when to leave by metro, bus, car or two-wheeler."><title>Lastlight — City atlas</title>
+<link rel="icon" href="./world/mark.svg"><link rel="stylesheet" href="./world/map.css"><link rel="stylesheet" href="./world/desk.css"><link rel="stylesheet" href="./world/atlas-home.css"></head>
+<body><a class="skip" id="skip-current" href="#home">Skip to city atlas</a>
+<header class="topbar"><a class="brand" data-go="home" href="#home" aria-label="Lastlight home"><img src="./world/mark.svg" alt="">Lastlight<span class="brand-period">.</span></a><span class="header-rule"></span><span class="header-descriptor" id="view-label">City atlas</span><div class="top-tools"><span class="time-chip"><i data-icon="clock"></i><span id="local-clock">Bengaluru time</span></span><button class="icon-btn" id="theme" title="Switch to light mode" aria-label="Switch to light mode"><i data-icon="sun"></i></button></div></header>
+<main class="desk is-atlas">
+<nav class="rail" aria-label="Workspace" hidden><button data-view="home"><i data-icon="globe"></i><span>Home</span></button><button data-view="journey"><i data-icon="route"></i><span>Plan</span></button><button data-view="departure"><i data-icon="ticket"></i><span>Trip</span></button><button data-view="traffic"><i data-icon="pulse"></i><span>Traffic</span></button><button data-view="history"><i data-icon="history"></i><span>Log</span></button><button data-view="coverage"><i data-icon="layers"></i><span>Coverage</span></button></nav>
+<section id="home" class="atlas-home" tabindex="-1" aria-label="City atlas">
+  <div class="atlas-stage">
+    <div class="city-intro">
+      <p class="city-status"><i aria-hidden="true"></i> Active city</p>
+      <h1>Bengaluru<span>.</span></h1>
+      <p class="local-name"><span lang="kn">ಬೆಂಗಳೂರು</span><span aria-hidden="true"> / </span>Karnataka, India</p>
+      <p class="intro-copy">Zoom from the globe to a Bengaluru street and choose where your trip starts or ends.</p>
+      <div class="home-actions"><button class="city-enter" id="enter-city"><i data-icon="crosshair"></i>Explore city map</button><a href="#journey" data-go="journey" class="home-plan"><i data-icon="route"></i>Open planner</a></div>
+    </div>
+    <div class="orbit-column">
+      <div class="earth-scene" id="earth-scene" role="group" tabindex="0" aria-label="Interactive world globe" aria-describedby="globe-guide">
+        <div class="sky-orbit" aria-hidden="true"></div>
+        <div class="earth-surface" id="earth-surface"></div>
+        <button class="city-beacon" id="city-beacon" aria-label="Zoom into Bengaluru"><i aria-hidden="true"></i><span>Bengaluru<small>12.97° N · 77.59° E</small></span></button>
+      </div>
+      <div class="orbit-tools" role="group" aria-label="Globe controls">
+        <button id="earth-out" aria-label="Zoom globe out" title="Zoom out">−</button><output id="earth-zoom" aria-label="Globe magnification">1.0×</output><button id="earth-in" aria-label="Zoom globe in" title="Zoom in">+</button>
+        <i class="tool-rule" aria-hidden="true"></i><button id="earth-reset" aria-label="Recenter on Bengaluru" title="Recenter on Bengaluru"><i data-icon="crosshair"></i></button><button id="earth-motion" aria-label="Pause globe motion" title="Pause globe motion"><i data-icon="pause"></i></button>
+      </div>
+      <p id="globe-guide">Drag to rotate · Scroll or pinch to zoom<span class="sr-only">. Use arrow keys to rotate, plus and minus to zoom, and Enter to explore Bengaluru.</span></p>
+    </div>
+  </div>
+  <nav class="home-destinations" aria-label="Explore Lastlight">
+    <a href="#departure" data-go="departure"><i data-icon="ticket"></i><span>Departure board</span></a>
+    <a href="#traffic" data-go="traffic"><i data-icon="pulse"></i><span>Live traffic</span></a>
+    <a href="#history" data-go="history"><i data-icon="history"></i><span>Trip log</span></a>
+    <a href="#coverage" data-go="coverage"><i data-icon="layers"></i><span>Coverage</span></a>
+  </nav>
+</section>
+<section id="bengaluru" class="city-explorer" aria-label="Bengaluru city map" tabindex="-1" hidden>
+  <header class="city-bar"><a href="#home" data-go="home" class="atlas-back"><i data-icon="globe"></i>World globe</a><h1>Bengaluru<span>.</span></h1><a href="#journey" data-go="journey" class="city-planner-link"><i data-icon="route"></i>Planner</a></header>
+  <div class="city-canvas"><div id="city-streets" aria-label="Bengaluru street map"></div><button id="city-center-select" title="Select the point at the center of the map"><i data-icon="crosshair"></i>Use map centre</button></div>
+  <div class="city-selection"><div class="city-location"><small>Selected place</small><strong id="city-place" aria-live="polite">Mahatma Gandhi Road Metro</strong><span id="city-coordinate"></span></div><label class="station-picker">Jump to a station<select id="city-station" disabled><option value="">Choose a station</option></select></label><div class="city-decision"><button id="city-start"><i class="start-dot"></i>Start here</button><button id="city-end"><i class="end-dot"></i>End here</button></div><p id="city-help">Tap a street or a station to select it.</p></div>
+</section>
+<div class="sheet" hidden>
 <section class="pane" id="journey" tabindex="-1">
 <div class="pane-title journey-heading"><h1>Plan your trip<span>.</span></h1><button type="button" class="map-miniature" id="open-journey-map" aria-label="Expand journey map" title="Expand journey map"><img src="./world/folded-map.svg" width="83" height="58" alt=""></button></div>
 <div class="places">
@@ -36,10 +70,11 @@
 <article class="info-card"><h3>Bengaluru</h3><p>Four Metro lines and 16 BMTC routes, including six airport bus services. The timetable supports one interchange. Access walks and intermediate stop times are estimated.</p><a href="./world/bengaluru/sources.html">Routes, credits and timetable dates</a></article>
 <article class="info-card"><h3>Worldwide</h3><p>Walking, cycling and cars use OSRM. Motorcycles use Valhalla. Street coverage depends on OpenStreetMap. Public timetables are also connected in London and Switzerland.</p><a href="./boston.html">Open Boston live rail planner</a></article>
 <article class="info-card"><h3>Traffic &amp; timing</h3><p>Road reports appear in the Waze view. Lastlight road times use routing estimates. Add a known delay in Timing options. City event notices are curated and expire by date.</p></article>
-<details class="info-card"><summary>Account upgrade plan</summary><p>Today, logs and appearance stay on this device. A later release will add optional sign-in, consent-based import of existing logs, private cross-device history, export and deletion.</p></details></section>
+<article class="info-card"><h3>Globe imagery</h3><p>The globe combines NASA’s Blue Marble land imagery and Black Marble night lights. These historical composites illustrate the Earth’s surface.</p><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/" target="_blank" rel="noopener">NASA Earth Observatory</a></article>
+<details class="info-card"><summary>Account upgrade plan</summary><p>Today, logs and appearance stay on this device. A later release will add optional sign-in, private Home and School pins, consent-based import of existing logs, private cross-device history, export and deletion.</p></details></section>
 <div class="action"><button id="plan" class="primary"><i data-icon="route"></i>Find my departure</button><div id="form-status" role="status"></div></div>
 </div>
-<section class="map-area" aria-label="Map workspace">
+<section class="map-area" aria-label="Map workspace" hidden>
 <div class="map-toolbar"><div class="map-heading"><span class="locator-icon"><i data-icon="crosshair"></i></span><div><small id="map-eyebrow">Journey map</small><h2 id="city-context">Bengaluru, India</h2></div></div><div class="map-switches"><button class="icon-btn" id="expand-map" aria-pressed="false" aria-label="Expand map" title="Expand map"><i data-icon="expand"></i></button><button class="map-view" id="map-toggle" aria-pressed="false"><i data-icon="pulse"></i><span>Live traffic</span></button></div></div>
 <div class="map-stage" id="route-stage"><div id="atlas" aria-label="Interactive journey map"></div><button id="trip-chip" hidden title="View departure details"><i data-icon="ticket"></i><span><small>Leave by</small><strong id="chip-time"></strong></span></button></div><div class="traffic-map" id="traffic-map" hidden></div>
 <div class="map-bottom" id="route-tools"><div class="map-actions"><button id="pick-from"><i class="start-dot"></i>Pin start</button><button id="pick-to"><i class="end-dot"></i>Pin end</button><button id="network" aria-label="Show metro lines" title="Show metro lines" aria-pressed="true"><i data-icon="train"></i></button></div><div class="map-meta"><span id="map-note">Explore the map.</span><a id="maps-link" target="_blank" rel="noopener">Open in Google Maps</a></div></div>

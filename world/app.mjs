@@ -14,7 +14,7 @@ const ends={from:null,to:null},placeJobs={from:0,to:0};
 const box=$('answer'),logsKey='lastlight.legs.v1';
 let activeJob=0,request=null,fromZone,toZone;
 const atlas=createAtlas($('atlas'),{onPick:(side,p)=>choose(side,p)});
-const workspace=setupWorkspace(atlas);
+const workspace=setupWorkspace(atlas,(side,place)=>choose(side,place));
 loadBengaluru().then(data=>atlas.setNetwork(data)).catch(()=>{$('network').disabled=true;$('network').title='Metro overlay unavailable'});
 const zoneList=new Set(['UTC','Asia/Kolkata',...(Intl.supportedValuesOf?.('timeZone')||[])]);
 function setZone(z){

@@ -1,4 +1,7 @@
 const shapes={
+ globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+ play:'<path d="m8 5 11 7-11 7z"/>',
+ pause:'<path d="M8 5v14m8-14v14"/>',
  expand:'<path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>',
  collapse:'<path d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"/>',
  route:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h6a3 3 0 0 1 0 6h-5a3 3 0 0 0 0 6h6"/>',

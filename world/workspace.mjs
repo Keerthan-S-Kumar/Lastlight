@@ -1,3 +1,5 @@
+import {createGlobe} from './globe-home.mjs';
+import {createCityExplorer} from './city-explorer.mjs';
 import {icon,drawIcons} from './icons.mjs';
 import {activeRoadNotices,trafficUrls} from './conditions.mjs';
 import {metroNotices} from './bengaluru/notices.mjs';
@@ -14,7 +16,7 @@ export function eventCard(event,nearby=false) {
   el.append(title,detail,dates,source);return el;
 }
 
-export function setupWorkspace(atlas) {
+export function setupWorkspace(atlas,onCityPick) {
   drawIcons();
   const theme=byId('theme');
   function setTheme(name,save){
@@ -26,10 +28,11 @@ export function setupWorkspace(atlas) {
   }
   let initial='dark';try{initial=localStorage.getItem('lastlight.theme')||initial}catch{}
   setTheme(initial,false);theme.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark',true);
-  let view='journey',zone='Asia/Kolkata',trafficFrame=null,lastTrafficUrl='',noticeJob=0;
+  let view=null,zone='Asia/Kolkata',trafficFrame=null,lastTrafficUrl='',noticeJob=0;
   function tick(){
-    const tf=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',...(zone==='Asia/Kolkata'?{}:{timeZoneName:'short'})});
-    byId('local-clock').textContent=tf.format(Date.now())+(zone==='Asia/Kolkata'?' IST':'');byId('local-clock').title=zone;
+    const clockZone=(view==='home'||view==='bengaluru')?'Asia/Kolkata':zone;
+    const tf=new Intl.DateTimeFormat('en-GB',{timeZone:clockZone,hour:'2-digit',minute:'2-digit',...(clockZone==='Asia/Kolkata'?{}:{timeZoneName:'short'})});
+    byId('local-clock').textContent=tf.format(Date.now())+(clockZone==='Asia/Kolkata'?' IST':'');byId('local-clock').title=clockZone;
   }
   function browseTraffic(on){
     const target=on?atlas.center():null;
@@ -61,15 +64,27 @@ export function setupWorkspace(atlas) {
     finally{if(current===noticeJob)btn.disabled=false}
   }
   const panes=[...document.querySelectorAll('.pane')];
+  const names={home:'City atlas',bengaluru:'City explorer',journey:'Journey planner',departure:'Departure board',traffic:'Traffic desk',history:'Trip log',coverage:'Coverage'};
+  const globe=createGlobe(()=>open('bengaluru'));
+  const city=createCityExplorer((side,place)=>{open('journey');onCityPick(side,place)});
+  const desk=document.querySelector('.desk'),sheet=document.querySelector('.sheet'),rail=document.querySelector('.rail'),mapArea=document.querySelector('.map-area');
+  const skip=byId('skip-current');
+  skip.onclick=event=>{event.preventDefault();byId(view||'home').focus({preventScroll:true})};
   function open(id,focus=true,updateHash=true){
-    if(!panes.some(p=>p.id===id))id='journey';
-    expandMap(false);
-    const enteringTraffic=view!=='traffic'&&id==='traffic';view=id;
+    if(!Object.hasOwn(names,id))id='home';
+    const isAtlas=id==='home'||id==='bengaluru';
+    if(updateHash&&view!==id)history.pushState(null,'','#'+id);
+    if(view===id){if(focus)byId(id).focus({preventScroll:true});return}
+    expandMap(false);view=id;tick();
+    desk.classList.toggle('is-atlas',isAtlas);sheet.hidden=rail.hidden=mapArea.hidden=isAtlas;
+    byId('home').hidden=id!=='home';byId('bengaluru').hidden=id!=='bengaluru';
     for(const pane of panes)pane.hidden=pane.id!==id;
     for(const b of document.querySelectorAll('[data-view]')){if(b.dataset.view===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
-    browseTraffic(id==='traffic');if(enteringTraffic)refresh();
-    if(focus){byId(id).focus({preventScroll:true});byId(id).scrollTop=0}
-    if(updateHash&&location.hash!=='#'+id)history.replaceState(null,'','#'+id);
+    globe.setVisible(id==='home');if(id==='bengaluru')city.show();
+    if(!isAtlas){browseTraffic(id==='traffic');if(id==='traffic')refresh()}
+    byId('view-label').textContent=names[id];document.title='Lastlight — '+names[id];
+    skip.href='#'+id;skip.textContent='Skip to '+names[id].toLowerCase();
+    if(focus)byId(id).focus({preventScroll:true});
   }
   function expandMap(on){
     document.querySelector('.desk').classList.toggle('wide-map',on);
@@ -81,11 +96,15 @@ export function setupWorkspace(atlas) {
   byId('expand-map').onclick=()=>expandMap(byId('expand-map').getAttribute('aria-pressed')!=='true');
   byId('trip-chip').onclick=()=>open('departure');
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&byId('expand-map').getAttribute('aria-pressed')==='true'){expandMap(false);byId('expand-map').focus()}});
-  for(const button of document.querySelectorAll('[data-view],[data-go]'))button.onclick=()=>open(button.dataset.view||button.dataset.go);
+  for(const button of document.querySelectorAll('[data-view],[data-go]'))button.onclick=event=>{
+    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();open(button.dataset.view||button.dataset.go);
+  };
   byId('map-toggle').onclick=()=>open(view==='traffic'?'journey':'traffic');
   byId('refresh-notices').onclick=refresh;
   byId('network').onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));atlas.toggleNetwork(on)};
-  const syncHash=()=>open(location.hash.slice(1),false,false);window.addEventListener('hashchange',syncHash);
+  const syncHash=()=>open(location.hash.slice(1)||'home',false,false);
+  window.addEventListener('hashchange',()=>{syncHash();byId(view).focus({preventScroll:true})});
   window.setInterval(()=>{if(document.hidden)return;tick();if(view==='traffic')refresh();else atlas.setEvents(activeRoadNotices(Date.now()))},60_000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(view==='traffic')refresh()}});
   atlas.setEvents(activeRoadNotices(Date.now()));

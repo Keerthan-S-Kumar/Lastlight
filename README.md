@@ -26,3 +26,10 @@ Open Traffic to load the standalone Waze Live Map at the journey map’s current
 1. Add optional sign-in and a server-managed session. Keep guest planning available. Each trip record belongs to an account with ownership checked on every read, change and removal.
 2. Offer an explicit, one-time import of on-device timing records. Preview the number and fields first. Use stable IDs and idempotent writes so retries and multiple devices cannot duplicate samples. Import durations and modes first. Saving exact endpoints should be an independent choice.
 3. Add private synced trip history, export and deletion. Recompute learned allowances after corrections or deletions. Verify isolation with two accounts, offline retries, sign-out on shared devices, and complete deletion before enabling sync.
+
+
+## Globe home and city handoff
+
+The root and `#home` open the globe. Bengaluru is the only enabled city marker. Select it to open `#bengaluru`, choose a station or street point and send it to the existing planner as the origin or destination. Other routes, including `#journey` and `#traffic`, remain directly addressable. Standard browser history navigates between the views. User-owned Home and School markers belong to the future account and sync release.
+
+The locally served globe texture combines NASA Earth Observatory's Blue Marble July 2004 daytime composite and Black Marble 2016 nighttime composite in a stylised palette. The lights are imagery, not live activity. Source images: [Blue Marble](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x5400x2700.jpg), [Black Marble](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg).
