@@ -1,6 +1,6 @@
 @import url('./vendor/leaflet.css');
-#atlas{position:relative;height:clamp(355px,44vw,575px);isolation:isolate;background:#c7d9d9}
-.ll-map{height:100%;width:100%;background:#cedbd9;z-index:0}
-.pin-label{display:grid;place-items:center;background:#202e38;color:white;width:29px;height:29px;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 8px #2235;font:bold 14px system-ui}
-.pin-label b{transform:rotate(45deg)}.pin-label.end{background:#6253b2}.globe-locator{position:absolute;bottom:30px;left:14px;z-index:3;border:1px solid #adbdc2;border-radius:50%;width:80px;height:80px;background:#162a32;padding:3px;box-shadow:0 1px 8px #13263233}.globe-locator canvas{width:100%;height:100%;display:block}
+#atlas{position:relative;height:clamp(355px,44vw,575px);isolation:isolate;background:#d7d2c9}
+.ll-map{height:100%;width:100%;background:#d9d6d0;z-index:0}
+.pin-label{display:grid;place-items:center;background:#21201d;color:white;width:29px;height:29px;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 8px #2235;font:bold 14px system-ui}
+.pin-label b{transform:rotate(45deg)}.pin-label.end{background:#a68f5f}.globe-locator{position:absolute;bottom:30px;left:14px;z-index:3;border:1px solid #bfbab0;border-radius:50%;width:80px;height:80px;background:#1b1a17;padding:3px;box-shadow:0 1px 8px #1a191633}.globe-locator canvas{width:100%;height:100%;display:block}
 .map-state{position:absolute;bottom:24px;right:9px;z-index:4;max-width:65%;background:#fff;color:#223;padding:5px 9px;border-radius:5px;font-size:.8rem}.ll-map.leaflet-container{font-family:system-ui}.ll-map .leaflet-control-attribution{font-size:10px}

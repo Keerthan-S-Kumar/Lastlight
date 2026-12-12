@@ -1,7 +1,7 @@
 .results,.saved-section,.evidence{margin-top:clamp(38px,5vw,72px);scroll-margin-top:16px}
 .section-title{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 18px}
 .section-title .eyebrow{margin:0 0 7px}.section-title h2{margin:0;letter-spacing:-.052em}
-.badge[data-state=live]{background:#253d32;color:#bcf2c6;border-color:#496850}.badge[data-state=example]{background:#263649;color:#c6dfff}
+.badge[data-state=live]{background:#252320;color:#ebdec3;border-color:#645c4d}.badge[data-state=example]{background:#2a2824;color:#f6e9cf}
 .empty-state,.feed-details,.evidence-grid article,.saved-row{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:20px}
 .empty-state h3,.empty-state p,.evidence-grid h3,.evidence-grid p{margin:0}.empty-state p,.evidence-grid p{margin-top:.7rem;color:var(--muted)}
 .result-top{display:flex;justify-content:space-between;align-items:center;gap:28px;padding:6px 0 22px}
@@ -11,7 +11,7 @@
 .train-step>div:not(.time-stack){flex:1}.train-step span,.train-step strong,.time-stack small{display:block}
 .itinerary .time-stack{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}.rail{width:7px;height:2.5rem;background:var(--muted);border-radius:8px}.rail.red{background:var(--red)}.rail.orange{background:var(--orange)}.rail.blue{background:var(--blue)}.walk-step{padding-left:18px!important}.walk-step span,.time-stack small,.train-step span,.estimate-note{font-size:.9rem}
 .ride-model,.estimate-note{margin:8px 0 12px}.ride-model{font-size:.86rem;color:var(--muted)}
-.alert-strip,.estimate-note{padding:10px 12px;background:var(--well);border-radius:6px}.alert-strip a{color:#ffd49f}
+.alert-strip,.estimate-note{padding:10px 12px;background:var(--well);border-radius:6px}.alert-strip a{color:#ffda86}
 .alternatives,.result-actions,.saved-row,.data-rows li{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.alternatives{margin-top:16px}.alternatives button,.text-button{border:1px solid var(--line);background:var(--well);padding:7px 11px;border-radius:8px;color:var(--text);margin:2px}
 .alternatives button[aria-pressed=true]{border-color:var(--acid);color:var(--acid)}.result-actions{justify-content:flex-end;margin:15px 0}.watch{margin-right:auto;display:flex;align-items:center;gap:.6rem}.watch input{width:18px;height:18px;accent-color:var(--acid)}
 .feed-details{margin-top:15px}.feed-details summary{cursor:pointer;font-weight:650}.feed-details h3{margin:18px 0 6px}.data-rows li{justify-content:space-between;border-bottom:1px solid var(--line-quiet);padding:8px 0}.feed-details li{margin:6px 0}

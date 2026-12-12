@@ -1,3 +1,4 @@
+import {liveCities,networks} from './india.mjs';
 import {createGlobe} from './globe-home.mjs';
 import {createCityExplorer} from './city-explorer.mjs';
 import {icon,drawIcons} from './icons.mjs';
@@ -23,12 +24,12 @@ export function setupWorkspace(atlas,onCityPick) {
     const isLight=name==='light';document.documentElement.dataset.theme=isLight?'light':'dark';
     const title='Switch to '+(isLight?'dark':'light')+' mode';theme.title=title;theme.setAttribute('aria-label',title);
     theme.replaceChildren(icon(isLight?'moon':'sun'));
-    document.querySelector('meta[name="theme-color"]').content=isLight?'#f1f3f6':'#10131c';
+    document.querySelector('meta[name="theme-color"]').content=isLight?'#f1f3f6':'#090909';
     if(save)try{localStorage.setItem('lastlight.theme',name)}catch{}
   }
   let initial='dark';try{initial=localStorage.getItem('lastlight.theme')||initial}catch{}
   setTheme(initial,false);theme.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark',true);
-  let view=null,zone='Asia/Kolkata',trafficFrame=null,lastTrafficUrl='',noticeJob=0;
+  let network='bengaluru',view=null,zone='Asia/Kolkata',trafficFrame=null,lastTrafficUrl='',noticeJob=0;
   function tick(){
     const clockZone=(view==='home'||view==='bengaluru')?'Asia/Kolkata':zone;
     const tf=new Intl.DateTimeFormat('en-GB',{timeZone:clockZone,hour:'2-digit',minute:'2-digit',...(clockZone==='Asia/Kolkata'?{}:{timeZoneName:'short'})});
@@ -50,17 +51,22 @@ export function setupWorkspace(atlas,onCityPick) {
   }
   async function refresh(){
     const now=Date.now(),current=++noticeJob,out=byId('metro-status'),btn=byId('refresh-notices');
-    const events=activeRoadNotices(now);
+    const events=network==='bengaluru'?activeRoadNotices(now):[];
+    byId('city-events').closest('article').hidden=network!=='bengaluru';
+    const name=networks[network]?.name||'Bengaluru';
+    out.closest('article').querySelector('a').hidden=network!=='bengaluru';
+    btn.hidden=!liveCities.has(network);
+    if(btn.hidden){out.textContent='No live metro feed for this area. Check local operator updates.';return}
     atlas.setEvents(events);
     byId('city-events').replaceChildren(...(events.length?events.map(e=>eventCard(e)):[textNode('p','No current curated notice is listed. Check the police channel for newly announced diversions.')]));
-    btn.disabled=true;out.replaceChildren(textNode('p','Checking Bengaluru Metro…'));
+    btn.disabled=true;out.replaceChildren(textNode('p','Checking '+name+' Metro…'));
     try{
-      const result=await metroNotices(now);if(current!==noticeJob)return;
+      const result=await metroNotices(now,network);if(current!==noticeJob)return;
       const message=result.state==='stale'?'The last feed update is too old to confirm current conditions.':result.items.length?'Metro-wide notices active now.':'No active Metro notice was returned.';
-      out.replaceChildren(textNode('p',message));
+      out.replaceChildren(textNode('p',name+' · '+message));
       if(Number.isFinite(result.asOf))out.append(textNode('p','Feed time · '+localStamp(result.asOf,'Asia/Kolkata')));
       for(const item of result.items){const a=textNode(item.url?'a':'span',item.title);if(item.url){a.href=item.url;a.target='_blank';a.rel='noopener'}const p=document.createElement('p');p.append(a);out.append(p)}
-    }catch{if(current===noticeJob)out.replaceChildren(textNode('p','Live notices are unavailable. Check BMRCL for service changes.'))}
+    }catch{if(current===noticeJob)out.replaceChildren(textNode('p','Live notices are unavailable. Check the local operator for service changes.'))}
     finally{if(current===noticeJob)btn.disabled=false}
   }
   const panes=[...document.querySelectorAll('.pane')];
@@ -73,7 +79,7 @@ export function setupWorkspace(atlas,onCityPick) {
   function open(id,focus=true,updateHash=true){
     if(!Object.hasOwn(names,id))id='home';
     const isAtlas=id==='home'||id==='bengaluru';
-    if(updateHash&&view!==id)history.pushState(null,'','#'+id);
+    if(updateHash&&view!==id)history.pushState(null,'','#'+(id==='bengaluru'?'city':id));
     if(view===id){if(focus)byId(id).focus({preventScroll:true});return}
     expandMap(false);view=id;tick();
     desk.classList.toggle('is-atlas',isAtlas);sheet.hidden=rail.hidden=mapArea.hidden=isAtlas;
@@ -103,12 +109,12 @@ export function setupWorkspace(atlas,onCityPick) {
   byId('map-toggle').onclick=()=>open(view==='traffic'?'journey':'traffic');
   byId('refresh-notices').onclick=refresh;
   byId('network').onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));atlas.toggleNetwork(on)};
-  const syncHash=()=>open(location.hash.slice(1)||'home',false,false);
+  const syncHash=()=>open(location.hash==='#city'?'bengaluru':location.hash.slice(1)||'home',false,false);
   window.addEventListener('hashchange',()=>{syncHash();byId(view).focus({preventScroll:true})});
-  window.setInterval(()=>{if(document.hidden)return;tick();if(view==='traffic')refresh();else atlas.setEvents(activeRoadNotices(Date.now()))},60_000);
+  window.setInterval(()=>{if(document.hidden)return;tick();if(view==='traffic')refresh();else atlas.setEvents(network==='bengaluru'?activeRoadNotices(Date.now()):[])},60_000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(view==='traffic')refresh()}});
-  atlas.setEvents(activeRoadNotices(Date.now()));
+  atlas.setEvents(network==='bengaluru'?activeRoadNotices(Date.now()):[]);
   tick();
-  return {open,syncHash,setZone(value){zone=value||'Asia/Kolkata';tick()}};
+  return {open,syncHash,focusCity(place){globe.focusCity(place);city.focusCity(place)},setNetwork(key){network=key;atlas.setEvents(network==='bengaluru'?activeRoadNotices(Date.now()):[]);if(view==='traffic')refresh()},setZone(value){zone=value||'Asia/Kolkata';tick()}};
 }
 

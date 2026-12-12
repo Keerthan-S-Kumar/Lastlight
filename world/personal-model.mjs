@@ -69,3 +69,23 @@ export function predictAllowance(samples,{mode,baseMinutes,level='extra'}={}) {
   return {minutes:Math.ceil(Number(margin.toFixed(8))), learned:true, count,
     method:'Personal delay estimate · same-mode trip overruns blended with the default margin'};
 }
+
+// Replay each trip using only observations that preceded the prediction.
+// Compare the same "extra" reserve policy, regardless of the actual start time.
+export function compareMargins(samples) {
+  const ordered=samples.filter(r=>r.baseMinutes>0&&r.actualMinutes>0&&Number.isFinite(r.at))
+    .sort((a,b)=>a.at-b.at);
+  let count=0,defaultCovered=0,learnedCovered=0,extra=0;
+  for(let i=6;i<ordered.length;i++){
+    const row=ordered[i], prior=ordered.slice(0,i).filter(prev=>prev.at<(row.predictedAt??row.started??row.at));
+    const opts={mode:row.mode,baseMinutes:row.baseMinutes,level:'extra'};
+    const adaptive=predictAllowance(prior,opts);
+    if(!adaptive.learned)continue;
+    const standard=predictAllowance([],opts);
+    count++;
+    defaultCovered+=Number(row.actualMinutes<=Math.ceil(row.baseMinutes+standard.minutes));
+    learnedCovered+=Number(row.actualMinutes<=Math.ceil(row.baseMinutes+adaptive.minutes));
+    extra+=adaptive.minutes-standard.minutes;
+  }
+  return count?{count,defaultCovered,learnedCovered,extra:Math.round(extra/count*10)/10}:null;
+}

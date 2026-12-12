@@ -1,5 +1,4 @@
-const url='https://metro.reclaim.city/rt/bengaluru/service_alerts.json';
-let recent;
+const notices=new Map();
 export function relevantNotices(feed,when,now=Date.now()){
  const asOf=Number(feed?.header?.timestamp)*1000;
  if(!Number.isFinite(asOf)||now-asOf>3600000||asOf-now>300000)return {state:'stale',asOf,items:[]};
@@ -14,10 +13,12 @@ export function relevantNotices(feed,when,now=Date.now()){
  }
  return {state:'fresh',asOf,items};
 }
-export async function metroNotices(when){
+export async function metroNotices(when,city='bengaluru'){
+ const url='https://metro.reclaim.city/rt/'+encodeURIComponent(city)+'/service_alerts.json';
+ let recent=notices.get(city);
  const now=Date.now();if(!recent||now-recent.at>=60000){
   const response=await fetch(url,{signal:AbortSignal.timeout(9000)});if(!response.ok)throw Error('Notice feed unavailable.');
-  recent={at:now,data:await response.json()};
+  recent={at:now,data:await response.json()};notices.set(city,recent);
  }
  return relevantNotices(recent.data,when,now);
 }

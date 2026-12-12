@@ -1,7 +1,7 @@
 // Timetable scan backwards from the last stop, allowing one connection.
 const MIN=60000,DAY=86400000,IST=19800000;
 export const inBengaluru=(p)=>p.lat>=12.72&&p.lat<=13.27&&p.lon>=77.36&&p.lon<=77.86;
-const distance=(a,b)=>Math.hypot((a.lat-b.lat)*111.2,(a.lon-b.lon)*108.3);
+const distance=(a,b)=>Math.hypot((a.lat-b.lat)*111.2,(a.lon-b.lon)*111.2*Math.cos(a.lat*Math.PI/180));
 const walkTime=km=>Math.max(1,Math.ceil(km*1.3/0.075));
 let loaded;
 export async function loadBengaluru(){
@@ -26,12 +26,13 @@ function floorRun(starts,upper){
 const geo=p=>[p.lon,p.lat];
 const walk=(a,b,departure,arrival,mode='Walk')=>({from:a.name,to:b.name,departure,arrival,mode,line:'Estimated walk',geometry:[geo(a),geo(b)]});
 export function bengaluruRoute(data,from,to,deadline){
+ const city=data.city||'Bengaluru';
  const base=Math.floor((deadline+IST)/DAY)*DAY-IST,stops=new Map(Object.entries(data.stops).map(([id,[name,lat,lon]])=>[id,{name,lat,lon}]));
  const near=(point,limit)=>[...stops].map(([id,s])=>({id,s,km:distance(s,point)})).filter(x=>x.km<=limit).sort((a,b)=>a.km-b.km);
  const starts=near(from,1.3),ends=near(to,1.3);
- if(!starts.length||!ends.length)throw Error('One endpoint is outside walking range of the included Bengaluru stops. Select a nearby Metro station or covered BMTC stop.');
+ if(!starts.length||!ends.length)throw Error('One endpoint is outside walking range of the included '+city+' stops. Select a nearby station.');
  const days=new Map(Object.entries(data.services).map(([key,rule])=>[key,[base-DAY,base].filter(day=>onDate(rule,day))]));
- if(![...days.values()].some(d=>d.length))throw Error('This date is outside the Bengaluru timetable snapshot.');
+ if(![...days.values()].some(d=>d.length))throw Error('This date is outside the '+city+' timetable snapshot.');
  let targets=new Map(ends.map(({id,s,km})=>{const time=deadline-walkTime(km)*MIN;return [id,{time,steps:[walk(s,to,time,deadline)]}]})),best=null;
  for(let round=0;round<2;round++){
   const board=new Map();
@@ -69,7 +70,7 @@ export function bengaluruRoute(data,from,to,deadline){
    }
   }
  }
- if(!best)throw Error('No direct or one-transfer Bengaluru service fits these stops and this deadline in the included timetable.');
+ if(!best)throw Error('No direct or one-transfer '+city+' service fits these stops and this deadline in the included timetable.');
  best.arrival=best.legs.at(-1).arrival;
- return {...best,geometry:best.legs.flatMap(l=>l.geometry),source:'Bengaluru timetable · estimated stop times',provider:'blr',attribution:'Vonter · BMTC / BMRCL · © OpenStreetMap contributors',timeZone:'Asia/Kolkata',durationMinutes:(best.arrival-best.departure)/MIN};
+ return {...best,geometry:best.legs.flatMap(l=>l.geometry),source:city+' timetable · estimated stop times',sourceURL:data.slug?'./world/india/'+data.slug+'.json':undefined,provider:data.slug||'blr',attribution:data.attribution||'Vonter · BMTC / BMRCL · © OpenStreetMap contributors',timeZone:'Asia/Kolkata',durationMinutes:(best.arrival-best.departure)/MIN};
 }

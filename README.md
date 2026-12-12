@@ -1,6 +1,6 @@
 # Lastlight
 
-Bengaluru-first, worldwide arrival-deadline planner. Open the app, choose two places and a travel mode, and set the deadline in destination time. The departure is shown in origin time. Bengaluru works from a bundled, date-bounded community GTFS timetable. Worldwide walking, cycling and car routes query FOSSGIS / OSRM. Motorcycles query the separate Valhalla motorcycle profile, and the custom itinerary accepts known durations for other modes. An interactive street map, miniature locator globe and Google Maps handoff share the selected endpoints.
+India-first, worldwide arrival-deadline planner. Open the app, choose two places and a travel mode, and set the deadline in destination time. The departure is shown in origin time. Bengaluru works from a bundled, date-bounded community GTFS timetable. Worldwide walking, cycling and car routes query FOSSGIS / OSRM. Motorcycles query the separate Valhalla motorcycle profile, and the custom itinerary accepts known durations for other modes. An interactive street map, miniature locator globe and Google Maps handoff share the selected endpoints.
 
 ## Run, test, deploy
 
@@ -17,9 +17,9 @@ Use Node.js 22 or newer. Run `npm start` to start the local studio, `npm test` f
 
 ## Map workspace and traffic
 
-The fixed-height workspace has separate planner, departure, traffic, trip log and coverage views. Mobile users can expand the map or scroll the active sheet. A local theme preference and trip samples survive a refresh. The base map includes switchable Bengaluru Metro station connections derived from the credited timetable. These lines connect observed station coordinates and represent the network schematically.
+The fixed-height workspace has separate planner, departure, traffic, trip log and coverage views. Mobile users can expand the map or scroll the active sheet. A local theme preference and trip samples survive a refresh. The base map includes switchable regional station connections derived from the credited timetable. These lines connect observed station coordinates and represent the network schematically.
 
-Open Traffic to load the standalone Waze Live Map at the journey map’s current center. The site requests the embed only when opened. Traffic conditions and reports depend on local provider coverage. Waze operates its own map and does not supply Lastlight with a per-route traffic duration. A read-only feed supplies BMRCL notices via Reclaim City, with timestamps and expiry checks. Reviewed road restrictions in `world/conditions.mjs` include an original police source, a local validity window and an approximate location. The planner flags proximity along surface segments and access walks. Proximity does not establish that a closure blocks a specific trip. Add a known delay explicitly to reserve time. The comparison uses the same deadline, delay reserve and planning preference for both vehicle profiles.
+Open Traffic to load the standalone Waze Live Map at the journey map’s current center. The site requests the embed only when opened. Traffic conditions and reports depend on local provider coverage. Waze operates its own map and does not supply Lastlight with a per-route traffic duration. Read-only feeds supply Bengaluru, Chennai, Delhi, Hyderabad and Mumbai Metro notices via Reclaim City, with timestamps and expiry checks. Reviewed road restrictions in `world/conditions.mjs` include an original police source, a local validity window and an approximate location. The planner flags proximity along surface segments and access walks. Proximity does not establish that a closure blocks a specific trip. Add a known delay explicitly to reserve time. The comparison uses the same deadline, delay reserve and planning preference for both vehicle profiles.
 
 ## Future accounts and synced records
 
@@ -30,6 +30,16 @@ Open Traffic to load the standalone Waze Live Map at the journey map’s current
 
 ## Globe home and city handoff
 
-The root and `#home` open the globe. Bengaluru is the only enabled city marker. Select it to open `#bengaluru`, choose a station or street point and send it to the existing planner as the origin or destination. Other routes, including `#journey` and `#traffic`, remain directly addressable. Standard browser history navigates between the views. User-owned Home and School markers belong to the future account and sync release.
+Open the globe, choose a city, then open the street map or the planner. City links use a GeoNames ID in the city query parameter and the #city fragment. Legacy #bengaluru links remain valid. Bengaluru is the default. The dark and light gold palettes respect reduced motion.
+
+## India data and coverage
+
+The place index covers 7,330 localities in 36 states and territories. Names, administrative codes and coordinates are adapted from [GeoNames](https://download.geonames.org/export/dump/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The index is a place picker. Street routing requires provider coverage.
+
+Alongside Bengaluru, 17 regional metro snapshots supply 874 served stop entries. Source [India Metro via India_GTFS](https://github.com/reclaimchennai/India_GTFS), December 2026, © OpenStreetMap contributors. The derived schedule and station JSON files in world/india, excluding the separate GeoNames places.json, are offered under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Coverage lists individual downloadable files. Rebuild with python3 scripts/import_india.py /path/to/inputs using the file names in that script. Validate checksums, calendar boundaries, operator changes and station pairs before replacing snapshots. These feeds expire in December 2027. Approximate headways, walking links and one interchange are estimates. No live vehicle prediction is implied.
+
+## Personal timing and privacy
+
+The log stores active and completed trip timing locally, with no trip endpoints. Explicitly saved pins include coordinates and labels in browser storage. The comparison in the log replays a fixed Extra policy against earlier examples of similar duration and mode. It excludes whole transit and custom trips. It reports historical duration coverage and differences in margins, never a guarantee. The text parser is local and rule-based. A calendar export carries only time fields and a generic title. Location is requested on demand. Forecasts require a button press and send two rounded points to [Open-Meteo](https://open-meteo.com/). Review provider limits and terms before public or commercial use.
 
 The locally served globe texture combines NASA Earth Observatory's Blue Marble July 2004 daytime composite and Black Marble 2016 nighttime composite in a stylised palette. The lights are imagery, not live activity. Source images: [Blue Marble](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x5400x2700.jpg), [Black Marble](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg).

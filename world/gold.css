@@ -1,0 +1,67 @@
+:root[data-theme=dark]{--bg:#090909;--panel:#131312;--input:#1c1b19;--hover:#2c2820;--ink:#faf7ee;--muted:#c1bdb2;--quiet:#aba69b;--border:#36332d;--accent:#ffd078;--purple:#e0b364;--accent-soft:#322815;--purple-soft:#28241a;--route:#ffce61;--route-edge:#382608;--map:#171614;--mode-border:#a58144}
+:root[data-theme=light]{--bg:#f9f6ed;--panel:#fffefa;--ink:#251f15;--accent:#79500d;--purple:#794f08;--accent-soft:#ffedc8;--purple-soft:#f7eddb;--route:#9e5b00;--mode-border:#906e2b}
+.atlas-home{--sky:#070708;--sky-text:#fffaf1;--sky-line:#403625;--sky-soft:#c2bcb0;--sky-card:#151412;--sky-accent:#f4c76c;background:radial-gradient(ellipse at 73% 42%,#392b178f,transparent 47%),radial-gradient(ellipse at 10% 91%,#261c0f6e,transparent 42%),var(--sky)}
+[data-theme=light] .atlas-home{--sky-accent:#80500a;--sky-text:#231e15;--sky-soft:#595142;--sky-line:#d2c09a;background:radial-gradient(ellipse at 73% 42%,#f2d59b9c,transparent 55%),#fbf8ef}
+.topbar{background:var(--bg)}
+.city-intro{min-width:0}.city-intro h1{letter-spacing:-.073em;overflow-wrap:anywhere}
+.city-intro .long-title{font-size:clamp(2.4rem,4.45vw,5rem)}
+.city-bar h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.city-bar a{flex-shrink:0}
+.city-beacon span{background:#14100dd9;border-color:#ecbf666e;color:#fff8e0;max-width:min(175px,43vw);overflow-wrap:anywhere}
+.city-beacon small{color:#ecd296}
+.city-status{color:var(--sky-accent)}
+.sky-orbit{border-color:#ffcf7c47}.sky-orbit::before{border-color:#ffcf7c30}
+.sky-orbit:after{content:"";position:absolute;width:6px;height:6px;left:0;top:50%;margin:-3px;background:#fff2c0;box-shadow:0 0 14px 3px #ffc957a1;border-radius:50%}
+.earth-surface canvas{filter:drop-shadow(0 0 20px #dc99241c)}
+.choose-city{display:flex;gap:12px;align-items:center;margin:clamp(16px,3.8vh,36px) 0 14px;padding:15px 17px;width:min(365px,96%);border-radius:14px;color:var(--sky-soft);border:1px solid var(--sky-line);background:var(--sky-card);font-size:1rem;text-align:left}
+.choose-city svg{color:var(--sky-accent);width:19px;height:19px}.choose-city:hover{border-color:var(--sky-accent)}
+.primary,.city-enter,.city-enter:hover,.primary:hover,#pin-form button,#intent button{background:linear-gradient(112deg,#ffe5a7,#f3be56 62%,#ffda88);color:#241801;border:1px solid #f8ce7a;box-shadow:inset 0 1px #fff4c775,0 5px 25px #d4920c1a}
+.home-actions button:hover,.primary:hover{filter:brightness(1.08);box-shadow:0 4px 25px #e0ad4b38}
+[data-theme=dark] .leaflet-tile-pane{filter:grayscale(1) invert(1) sepia(.42) brightness(1.07) contrast(.89)}
+[data-theme=light] .leaflet-tile-pane{filter:grayscale(.7) sepia(.28)}
+.modes button svg,.map-miniature img,.globe-locator canvas,[data-theme=light] .modes button svg{filter:grayscale(1) sepia(.95) saturate(1.8) drop-shadow(0 2px 2px #140d0359)}
+.modes button[aria-pressed=true] svg{filter:grayscale(1) sepia(1) saturate(2.6) brightness(1.12)}
+.city-selection:has(.station-picker[hidden]) .city-decision{grid-column:3}
+.quick,.record-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.quick button,.record-actions button,#intent button,#pin-form button{min-height:36px;padding:7px 10px;border-radius:10px;font-size:.84rem}
+.quick button:first-child,.record-actions button:first-child{color:var(--accent);background:var(--accent-soft);border:1px solid var(--mode-border);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#quick-plan{margin:8px 0 14px}
+#intent,#pin-form{display:grid;gap:9px;padding:10px 0}
+#intent label,#intent-result,dialog p{font-size:.9rem;color:var(--muted)}
+#network-list{display:grid;gap:6px;margin:12px 0}
+dialog{width:min(465px,94vw);max-height:85dvh;color:var(--ink);background:var(--panel);border:1px solid var(--border);border-radius:22px;box-shadow:0 32px 120px #0009;padding:22px;overflow:auto}
+dialog::backdrop{background:#090704a8;backdrop-filter:blur(9px)}
+dialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+dialog header h2{font-size:1.65rem;letter-spacing:-.05em}
+dialog header button{font-size:1.6rem;width:38px;padding:0;line-height:36px}
+dialog input,dialog select{background:var(--input);width:100%;padding:12px;border:1px solid var(--border);border-radius:10px}
+#region{margin:9px 0 12px}
+#india-list{height:min(46dvh,445px);overflow-y:auto;overscroll-behavior:contain}
+#india-list button{display:grid;gap:4px;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--border);border-radius:0;padding:12px;width:100%;font-size:1rem}
+#india-list button:hover,#india-list button:focus-visible{background:var(--accent-soft);color:var(--accent)}
+#india-list small{color:var(--muted);font-size:.86rem;font-weight:400}
+#tracker .info-card{margin-bottom:14px}#tracker details{margin-block:12px}
+.recording{box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
+@media(prefers-reduced-motion:no-preference){
+ .orbital-motion .sky-orbit:after{left:0;top:0;margin:0;offset-path:ellipse(50% 50% at 50% 50%);animation:orbit-glint 18s linear infinite}
+ @keyframes orbit-glint{to{offset-distance:100%}}
+ .pane:not([hidden]),dialog[open]{animation:lift .21s ease-out}
+ @keyframes lift{from{opacity:.3;transform:translateY(6px)}}
+ .home-destinations svg,.modes button svg,.city-enter,.home-plan{transition:transform .22s ease,box-shadow .22s ease}
+ .home-destinations a:hover svg,.modes button:hover svg{transform:translateY(-3px) rotate(-4deg)}
+ .city-enter:hover,.home-plan:hover{transform:translateY(-2px)}
+}
+@media(max-width:800px){
+ .choose-city{margin:13px 0 10px;min-height:41px;padding:9px 13px;width:100%;font-size:.94rem}
+ .city-intro .long-title{font-size:clamp(1.65rem,6.6vw,2.7rem)}
+ .city-selection:has(.station-picker[hidden]) .city-decision{grid-column:1/-1}
+ .quick{gap:5px}.quick button{font-size:.8rem;padding:6px 8px}
+}
+@media(max-height:620px){.choose-city{margin:5px 0 7px;min-height:34px;padding:6px 10px}}
+
+
+.star-pin{display:grid;place-content:center;border:1px solid #e2ad51;border-radius:50%;background:#1d1710;color:#ffcd67;font-size:16px;box-shadow:0 0 0 4px #cb8e2833}
+.leaflet-popup-content strong{display:block;margin-bottom:8px}.leaflet-popup-content button{padding:6px;margin-right:5px}
+#network-list a,#india-list button{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:370px){.home-actions{display:grid;grid-template-columns:auto auto;gap:5px}.home-actions button,.home-actions a{padding:8px 5px;font-size:.8rem}.home-actions svg{width:15px}}

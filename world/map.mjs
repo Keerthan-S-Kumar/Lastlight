@@ -36,6 +36,7 @@ export function createAtlas(container,{onPick}){
  div.className='ll-map';globe.className='globe-locator';globe.title='Show world or fit journey';globe.setAttribute('aria-label',globe.title);canvas.width=canvas.height=156;globe.append(canvas);state.className='map-state';state.setAttribute('role','status');state.hidden=true;container.replaceChildren(div,globe,state);
  const map=L.map(div,{minZoom:2,maxZoom:19,scrollWheelZoom:true,touchZoom:true,doubleClickZoom:true,keyboard:true,zoomControl:true}).setView([12.97,77.59],12);
  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+ const stars=L.layerGroup().addTo(map);
  const network=L.layerGroup().addTo(map),eventLayer=L.layerGroup().addTo(map);
  const networkPane=map.createPane('network');networkPane.style.zIndex='385';
  let needsFit=false;
@@ -59,8 +60,8 @@ export function createAtlas(container,{onPick}){
   const colors={Green:'#36b887',Purple:'#a18aeb',Pink:'#e884b1',Yellow:'#cda649'};
   const paths=new Set(),stations=new Set();
   for(const [kind,line,,sequence] of data.patterns){
-   if(kind!=='Metro')continue;
-   const color=colors[line]||'#8498b2';
+   if(kind!=='Metro'&&kind!=='Rail')continue;
+   const color=colors[line.split(' ')[0]]||'#cd9e45';
    for(let i=0;i<sequence.length;i++){
     const id=sequence[i][0],stop=data.stops[id],point=[stop[1],stop[2]];
     if(i){
@@ -70,7 +71,7 @@ export function createAtlas(container,{onPick}){
     if(!stations.has(id)){
      stations.add(id);
      const station=L.circleMarker(point,{pane:'network',radius:3.8,color,weight:1.6,fillColor:'#253244',fillOpacity:1}).addTo(network);
-     const label=document.createElement('span');label.textContent=stop[0]+' · '+line+' Line';station.bindTooltip(label);
+     const label=document.createElement('span');label.textContent=stop[0]+' · '+line;station.bindTooltip(label);
     }
    }
   }
@@ -91,7 +92,19 @@ export function createAtlas(container,{onPick}){
     .addTo(eventLayer).bindPopup(popup);
   }
  }
- return {setEvents,setNetwork, toggleNetwork(on){if(on)network.addTo(map);else network.remove()}, center(){const pending=needsFit&&bounds?.isValid(),c=pending?bounds.getCenter():map.getCenter();return {lat:c.lat,lon:((c.lng+540)%360)-180,zoom:pending?12:map.getZoom()}},show({from,to,geometry=[]}){
+ function showPins(pins){
+  stars.clearLayers();
+  for(const p of pins){
+   const star=L.marker([p.lat,p.lon],{zIndexOffset:-300,title:p.name,alt:p.name,icon:L.divIcon({className:'star-pin',html:'★',iconSize:[24,24],iconAnchor:[12,12]})}).addTo(stars);
+   const title=document.createElement('strong');title.textContent=p.name;star.bindTooltip(title);
+   const panel=document.createElement('div');panel.append(title.cloneNode(true));
+   for(const side of ['from','to']){
+    const b=document.createElement('button');b.textContent=side==='from'?'Start here':'End here';b.onclick=()=>{map.closePopup();onPick(side,p)};panel.append(b);
+   }
+   star.bindPopup(panel);star.on('click',()=>{if(picking){const side=picking;picking=null;div.style.cursor='';say('');map.closePopup();onPick(side,p)}});
+  }
+ }
+ return {showPins,setEvents,setNetwork, toggleNetwork(on){if(on)network.addTo(map);else network.remove()}, center(){const pending=needsFit&&bounds?.isValid(),c=pending?bounds.getCenter():map.getCenter();return {lat:c.lat,lon:((c.lng+540)%360)-180,zoom:pending?12:map.getZoom()}},show({from,to,geometry=[]}){
   points.clearLayers();const overlay=unwrapGeometry(geometry),pinned=[];
   for(const [p,label] of [[from,'A'],[to,'B']])if(p){const ref=label==='A'?overlay[0]?.[1]:overlay.at(-1)?.[1]??pinned[0]?.[1];const lng=Number.isFinite(ref)?p.lon+360*Math.round((ref-p.lon)/360):p.lon;const pos=[p.lat,lng];pinned.push(pos);
    const marker=L.marker(pos,{title:p.name,icon:L.divIcon({className:'ll-pin',html:'<span class="pin-label '+(label==='B'?'end':'')+'"><b>'+label+'</b></span>',iconSize:[30,30],iconAnchor:[15,29]})}).addTo(points);

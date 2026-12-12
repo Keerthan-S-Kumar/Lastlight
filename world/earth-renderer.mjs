@@ -25,7 +25,7 @@ void main(){
   float r=length(p);
   if(r>=1.){
     float alpha=.50*exp(-48.*(r-1.))+.07*exp(-11.*(r-1.));
-    gl_FragColor=vec4(.46,.57,.90,alpha);return;
+    gl_FragColor=vec4(.95,.67,.25,alpha);return;
   }
   float z=sqrt(1.-dot(p,p)), s=sin(camera.y), c=cos(camera.y);
   vec3 n=vec3(p,z);
@@ -35,7 +35,11 @@ void main(){
   float sun=max(0.,dot(n,normalize(vec3(-.70,.68,.65))));
   float rim=pow(1.-z,3.);
   float lamp=smoothstep(.65,.98,surface.r)*smoothstep(.07,.24,surface.r-surface.b);
-  vec3 color=surface*(.41+.74*sun+.24*lamp)+vec3(.22,.38,.77)*rim;
+  float light=dot(surface,vec3(.58,.34,.08));
+  float land=smoothstep(-.16,.03,surface.r-surface.b);
+  vec3 tint=mix(vec3(.43,.42,.41),vec3(1.2,.92,.53),land);
+  vec3 color=tint*light*(.51+.83*sun+.44*lamp)+vec3(.91,.65,.26)*rim;
+  color+=vec3(.11,.068,.029)*pow(1.-z,1.4);
   gl_FragColor=vec4(color,1.);
 }`;
 
@@ -85,7 +89,9 @@ function software(canvas){
           const z=Math.sqrt(z2),u=(.5+(lon+Math.atan2(x,z*c-y*s))/(2*Math.PI)),v=.5-Math.asin(clamp(y*c+z*s,-1,1))/Math.PI;
           const t=4*((Math.floor(u*1024)&1023)+1024*clamp(Math.floor(v*512),0,511));
           const lit=.42+.65*Math.max(0,(-.70*x+.68*y+.65*z)/1.17),rim=(1-z)**3,k=4*(j*w+i);
-          data[k]=(texture?.[t]??33)*lit+55*rim;data[k+1]=(texture?.[t+1]??53)*lit+96*rim;data[k+2]=(texture?.[t+2]??85)*lit+196*rim;data[k+3]=255;
+          const light=((texture?.[t]??35)*.7+(texture?.[t+1]??44)*.3)*lit;
+          const land=(texture?.[t]??0)>(texture?.[t+2]??0)-22;
+          data[k]=light*(land?1.4:.57)+238*rim;data[k+1]=light*(land?1.1:.53)+170*rim;data[k+2]=light*(land?.62:.48)+78*rim;data[k+3]=255;
         }
       }
       ctx.putImageData(frame,0,0);

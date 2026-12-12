@@ -81,6 +81,9 @@ export async function searchPlaces(query,options={}){
   if(text.length>220)throw Error('Shorten your place search to 220 characters.');
   const url=new URL('https://photon.komoot.io/api/');
   url.search=new URLSearchParams({q:text,limit:'7',lang:'en'});
+  if(validPoint(options.bias)){
+   url.searchParams.set('lat',options.bias.lat);url.searchParams.set('lon',options.bias.lon);
+  }
   const packet=await requestJson('photon',url,options);
   if(!Array.isArray(packet.features))throw Error('Photon returned an unreadable place list.');
   const seen=new Set(),results=[];

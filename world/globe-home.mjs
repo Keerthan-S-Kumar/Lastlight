@@ -5,6 +5,7 @@ const initial={lat:20,lon:59,zoom:1};
 const shortestAngle=(from,to)=>((to-from+540)%360)-180;
 const byId=id=>document.getElementById(id);
 export function createGlobe(enterCity){
+  let target=BENGALURU;
   const host=byId('earth-surface'),scene=byId('earth-scene'),marker=byId('city-beacon');
   const zoomOutput=byId('earth-zoom');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)'),camera={...initial},points=new Map();
@@ -27,7 +28,7 @@ export function createGlobe(enterCity){
     const dt=last?Math.min(80,now-last):0;last=now;
     if(flight){
       const t=clamp((now-flight.started)/520,0,1),k=t*t*(3-2*t);
-      camera.lat=flight.lat+(BENGALURU.lat-flight.lat)*k;camera.lon=flight.lon+shortestAngle(flight.lon,BENGALURU.lon)*k;
+      camera.lat=flight.lat+(target.lat-flight.lat)*k;camera.lon=flight.lon+shortestAngle(flight.lon,target.lon)*k;
       camera.zoom=flight.zoom+(Math.max(2.3,flight.zoom)-flight.zoom)*k;
       if(t===1){returnCamera={lat:flight.lat,lon:flight.lon,zoom:Math.min(flight.zoom,1.25)};flight=null;enterCity();return}
     }else if(drift){
@@ -35,7 +36,7 @@ export function createGlobe(enterCity){
     }
     const r=Math.min(width*.415,height*.425)*camera.zoom;
     surface.draw(camera,width,height,r);
-    const p=onSphere(BENGALURU,camera),x=width/2+p.x*r,y=height/2-p.y*r;
+    const p=onSphere(target,camera),x=width/2+p.x*r,y=height/2-p.y*r;
     marker.hidden=p.z<=.05||x<10||x>width-10||y<10||y>height-10;
     marker.style.setProperty('--pin-x',x+'px');marker.style.setProperty('--pin-y',y+'px');marker.classList.toggle('label-left',x>width-111);
     const readout=camera.zoom.toFixed(1)+'×';if(zoomOutput.value!==readout)zoomOutput.value=readout;
@@ -62,14 +63,14 @@ export function createGlobe(enterCity){
     if(reduce.matches){enterCity();return}
     flight={...camera,started:performance.now()};invalidate();
   }
-  function reset(){flight=null;Object.assign(camera,{lat:BENGALURU.lat,lon:BENGALURU.lon,zoom:1});setDrift(false)}
+  function reset(){flight=null;Object.assign(camera,{lat:target.lat,lon:target.lon,zoom:1});setDrift(false)}
   function zoom(factor){
     if(flight)return;
-    setDrift(false);const next=clamp(camera.zoom*factor,.75,3.2),point=onSphere(BENGALURU,camera);
+    setDrift(false);const next=clamp(camera.zoom*factor,.75,3.2),point=onSphere(target,camera);
     if(factor>1&&point.z>.90){
       const follow=clamp((next-camera.zoom)*1.15,0,.7);
-      camera.lon+=shortestAngle(camera.lon,BENGALURU.lon)*follow;
-      camera.lat+=(BENGALURU.lat-camera.lat)*follow;
+      camera.lon+=shortestAngle(camera.lon,target.lon)*follow;
+      camera.lat+=(target.lat-camera.lat)*follow;
       if(next>=3.15){enter();return}
     }
     camera.zoom=next;invalidate();
@@ -108,6 +109,12 @@ export function createGlobe(enterCity){
   document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;last=0}else invalidate()});
   reduce.addEventListener('change',()=>{if(reduce.matches){const flying=Boolean(flight);flight=null;setDrift(false);if(flying)enterCity()}});
   syncMotion();
-  return {setVisible};
+  return {setVisible,focusCity(place){
+    target=place;flight=null;returnCamera=null;cancelGesture();
+    Object.assign(camera,{lat:place.lat,lon:place.lon-7,zoom:1.08});setDrift(drift);
+    const coords=document.createElement('small');coords.textContent=place.lat.toFixed(2)+'° N · '+place.lon.toFixed(2)+'° E';
+    marker.querySelector('span').replaceChildren(place.name,coords);marker.setAttribute('aria-label','Zoom into '+place.name);
+    const b=byId('earth-reset');b.title='Recenter on '+place.name;b.setAttribute('aria-label',b.title);
+  }};
 }
 
