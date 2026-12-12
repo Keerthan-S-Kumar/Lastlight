@@ -57,33 +57,3 @@ export function searchIndia(query,scope){
  const towns=matches(query,'',4);
  return [...towns.filter(p=>p.keys.includes(q)),...result.slice(0,5),...towns.filter(p=>!p.keys.includes(q))];
 }
-export function setupPicker(select){
- const $=id=>document.getElementById(id),dialog=$('india-picker'),input=$('india-query'),region=$('region'),list=$('india-list');
- const regions=[...new Set(places.map(p=>p.state))].sort();
- for(const s of regions)region.add(new Option(s,s));
- function show(){
-  const rows=matches(input.value,region.value,50);list.replaceChildren();
-  if(!rows.length)list.textContent='No match here. Try a nearby town or drop a pin in the planner.';
-  for(const place of rows){
-   const b=document.createElement('button'),sub=document.createElement('small');
-   const key=closestNetwork(place,9);
-   b.textContent=place.name;sub.textContent=place.state+(key?' · Metro nearby':'')+' · '+place.lat.toFixed(2)+'° N, '+place.lon.toFixed(2)+'° E';b.append(sub);
-   b.onclick=()=>{dialog.close();activeId=place.id;select(place)};list.append(b);
-  }
-  list.scrollTop=0;
- }
- region.onchange=input.oninput=show;
- input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector('button')?.click()}};
- for(const b of document.querySelectorAll('[data-india]'))b.onclick=()=>{
-  input.value='';region.value='';show();dialog.showModal();input.focus();
- };
- $('close-india').onclick=()=>dialog.close();
- $('india-caption').textContent=places.length.toLocaleString('en-IN')+' places across '+regions.length+' states and union territories';
- let activeId=homeCity.id;
- function restoreCity(){
-  const id=new URL(location.href).searchParams.get('city')||homeCity.id;
-  const target=places.find(p=>p.id===id);
-  if(target&&id!==activeId){activeId=id;select(target)}
- }
- window.addEventListener('popstate',restoreCity);restoreCity();
-}

@@ -1,3 +1,4 @@
+import {cityTargets,airports,countryName} from './world.mjs';
 import {compareMargins} from './personal-model.mjs';
 import {matches,norm,stations} from './india.mjs';
 import {placeZone,wallTime,localStamp,resolveTime} from './time.mjs';
@@ -16,12 +17,17 @@ function saveFile(content,mime,name){
  const a=el('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 export function intent(text,pins=[],now=Date.now()){
- const pattern=/^(?:from\s+)?(.+?)\s+to\s+(.+?)\s+by\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s+(today|tomorrow))?(?:\s+(?:by|via|on)\s+(car|motorcycle|scooter|metro|transit|foot|cycle|bicycle|walk))?$/i;
+ const pattern=/^(?:from\s+)?(.+?)\s+to\s+(.+?)\s+by\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s+(today|tomorrow))?(?:\s+(?:by|via|on)\s+(car|motorcycle|scooter|metro|transit|foot|cycle|bicycle|walk|flight|plane|train))?$/i;
  const m=text.trim().toLowerCase().match(pattern);
  if(!m)throw Error('Use “Home to School by 8:30 am tomorrow by metro” or enter cities.');
  function resolve(name){
   const pin=pins.find(p=>norm(p.name)===norm(name));if(pin)return pin;
-  const rows=matches(name,'',100).filter(p=>p.keys.includes(norm(name)));
+  const [label,country]=name.split(',').map(norm);
+  const port=airports().find(p=>norm(p.code)===label);
+  if(port&&!country)return port;
+  const local=matches(name,'',100).filter(p=>p.keys.includes(norm(name)));
+  const world=cityTargets().filter(p=>p.keys.includes(label)&&(!country||[norm(countryName(p.countryCode)),norm(p.countryCode),norm(p.state)].includes(country)));
+  const rows=local.length?local:world;
   const options=rows.length?rows:stations.filter(s=>s.key===norm(name));
   if(options.length!==1)throw Error('Choose a unique city, station or saved name for “'+name+'”. You can also use map pins.');
   return options[0];
@@ -32,11 +38,11 @@ export function intent(text,pins=[],now=Date.now()){
  if(m[5])h=h%12+(m[5]==='pm'?12:0);
  const day=wallTime(now,zone).slice(0,10),next=new Date(Date.parse(day+'T00:00Z')+86400000).toISOString().slice(0,10);
  const clock='T'+String(h).padStart(2,'0')+':'+String(minutes).padStart(2,'0');
- const today=resolveTime(day+clock,zone);
+ const today=resolveTime(day+clock,zone,now);
  const date=m[6]==='tomorrow'||(!m[6]&&today?.ms<=now)?next:day;
  const when=date+clock;
- if(!(resolveTime(when,zone)?.ms>now))throw Error('Choose a future time.');
- const mode=({metro:'transit',transit:'transit',motorcycle:'motorcycle',scooter:'motorcycle',foot:'walk',walk:'walk',cycle:'bike',bicycle:'bike'})[m[7]]||'drive';
+ if(!(resolveTime(when,zone,now)?.ms>now))throw Error('Choose a future time.');
+ const mode=({flight:'flight',plane:'flight',train:'transit',metro:'transit',transit:'transit',motorcycle:'motorcycle',scooter:'motorcycle',foot:'walk',walk:'walk',cycle:'bike',bicycle:'bike'})[m[7]]||'drive';
  return {from,to,mode,when};
 }
 export function finish(active,at){

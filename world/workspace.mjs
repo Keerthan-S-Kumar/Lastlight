@@ -4,7 +4,7 @@ import {createCityExplorer} from './city-explorer.mjs';
 import {icon,drawIcons} from './icons.mjs';
 import {activeRoadNotices,trafficUrls} from './conditions.mjs';
 import {metroNotices} from './bengaluru/notices.mjs';
-import {localStamp} from './time.mjs';
+import {localStamp,placeZone} from './time.mjs';
 
 const byId=id=>document.getElementById(id);
 const textNode=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
@@ -29,9 +29,9 @@ export function setupWorkspace(atlas,onCityPick) {
   }
   let initial='dark';try{initial=localStorage.getItem('lastlight.theme')||initial}catch{}
   setTheme(initial,false);theme.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark',true);
-  let network='bengaluru',view=null,zone='Asia/Kolkata',trafficFrame=null,lastTrafficUrl='',noticeJob=0;
+  let homeZone='Asia/Kolkata',network='bengaluru',view=null,zone='Asia/Kolkata',trafficFrame=null,lastTrafficUrl='',noticeJob=0;
   function tick(){
-    const clockZone=(view==='home'||view==='bengaluru')?'Asia/Kolkata':zone;
+    const clockZone=(view==='home'||view==='bengaluru')?homeZone:zone;
     const tf=new Intl.DateTimeFormat('en-GB',{timeZone:clockZone,hour:'2-digit',minute:'2-digit',...(clockZone==='Asia/Kolkata'?{}:{timeZoneName:'short'})});
     byId('local-clock').textContent=tf.format(Date.now())+(clockZone==='Asia/Kolkata'?' IST':'');byId('local-clock').title=clockZone;
   }
@@ -115,6 +115,6 @@ export function setupWorkspace(atlas,onCityPick) {
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(view==='traffic')refresh()}});
   atlas.setEvents(network==='bengaluru'?activeRoadNotices(Date.now()):[]);
   tick();
-  return {open,syncHash,focusCity(place){globe.focusCity(place);city.focusCity(place)},setNetwork(key){network=key;atlas.setEvents(network==='bengaluru'?activeRoadNotices(Date.now()):[]);if(view==='traffic')refresh()},setZone(value){zone=value||'Asia/Kolkata';tick()}};
+  return {open,syncHash,setTargets:globe.setTargets,focusCity(place){homeZone=placeZone(place);tick();globe.focusCity(place);city.focusCity(place)},setNetwork(key){network=key;atlas.setEvents(network==='bengaluru'?activeRoadNotices(Date.now()):[]);if(view==='traffic')refresh()},setZone(value){zone=value||'Asia/Kolkata';tick()}};
 }
 

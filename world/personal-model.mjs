@@ -89,3 +89,14 @@ export function compareMargins(samples) {
   }
   return count?{count,defaultCovered,learnedCovered,extra:Math.round(extra/count*10)/10}:null;
 }
+
+// Replay past overrun ratios at a new trip duration. No invented probabilities.
+export function departureScenario(samples,{mode,baseMinutes,leave,deadline,delayMinutes=0,offset=0}){
+  if(![baseMinutes,leave,deadline,delayMinutes,offset].every(Number.isFinite)||baseMinutes<=0||delayMinutes<0)throw Error('Invalid journey duration.');
+  const departure=leave+offset*60000;
+  const available=(deadline-departure)/60000-delayMinutes;
+  const baseline=Math.ceil(baseMinutes),arrival=departure+(baseline+delayMinutes)*60000;
+  const ratios=matchingOverruns(samples,normalizeMode(mode),baseMinutes);
+  return {departure,arrival,slack:Math.floor(available-baseline),count:ratios.length,
+    covered:ratios.length<minObservations?null:ratios.filter(r=>baseMinutes*(1+r)<=available+1e-8).length};
+}

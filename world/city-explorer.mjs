@@ -1,3 +1,4 @@
+import {coords} from './world.mjs';
 import {loadNetwork,homeCity} from './india.mjs';
 import {cityTrips} from './itinerary.mjs';
 
@@ -6,9 +7,9 @@ export function createCityExplorer(onPick){
   let map,marker,layerGroup,place=homeCity,revision=0,selected={...cityTrips.bengaluru.from},stations=new Map();
   const status=byId('city-help'),select=byId('city-station');
   function choose(place){
-    selected=place;const coords=place.lat.toFixed(4)+'° N, '+place.lon.toFixed(4)+'° E';
-    byId('city-place').textContent=place.name;byId('city-coordinate').textContent=coords;
-    select.value=place.id||'';status.textContent=select.closest('label').hidden?'Tap any street to move the pin.':'Tap a street or choose a station to move the pin.';
+    selected=place;const displayCoords=coords(place,4);
+    byId('city-place').textContent=place.name;byId('city-coordinate').textContent=displayCoords;
+    select.value=stations.has(place.id)?place.id:'';status.textContent=select.closest('label').hidden?'Tap any street to move the pin.':'Tap a street or choose a station to move the pin.';
     if(!marker){
       marker=window.L.marker([place.lat,place.lon],{title:'Selected place',alt:'Selected place',interactive:false,
         icon:window.L.divIcon({className:'city-selected-pin',html:'<i></i>',iconSize:[24,24],iconAnchor:[12,23]})}).addTo(map);
@@ -51,7 +52,7 @@ export function createCityExplorer(onPick){
   }
   return {show,focusCity(next){
     place=next;selected=next;
-    if(map){map.setView([next.lat,next.lon],13,{animate:false});choose(next);addStations()}
+    if(map){map.setView([next.lat,next.lon],next.code?14:13,{animate:false});choose(next);addStations()}
   }};
 }
 

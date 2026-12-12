@@ -34,7 +34,7 @@ export function unwrapGeometry(points){
 export function createAtlas(container,{onPick}){
  const L=window.L,div=document.createElement('div'),globe=document.createElement('button'),canvas=document.createElement('canvas'),state=document.createElement('div');
  div.className='ll-map';globe.className='globe-locator';globe.title='Show world or fit journey';globe.setAttribute('aria-label',globe.title);canvas.width=canvas.height=156;globe.append(canvas);state.className='map-state';state.setAttribute('role','status');state.hidden=true;container.replaceChildren(div,globe,state);
- const map=L.map(div,{minZoom:2,maxZoom:19,scrollWheelZoom:true,touchZoom:true,doubleClickZoom:true,keyboard:true,zoomControl:true}).setView([12.97,77.59],12);
+ const map=L.map(div,{minZoom:0,maxZoom:19,scrollWheelZoom:true,touchZoom:true,doubleClickZoom:true,keyboard:true,zoomControl:true}).setView([12.97,77.59],12);
  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
  const stars=L.layerGroup().addTo(map);
  const network=L.layerGroup().addTo(map),eventLayer=L.layerGroup().addTo(map);
@@ -51,7 +51,7 @@ export function createAtlas(container,{onPick}){
  function fit(){if(bounds?.isValid() && div.clientWidth && div.clientHeight){
   needsFit=false;
   const small=map.getSize().y<270;
-  map.fitBounds(bounds,{paddingTopLeft:small?[26,18]:[52,55],paddingBottomRight:small?[26,12]:[52,55],maxZoom:15,animate:false});
+  map.fitBounds(bounds,{paddingTopLeft:small?[32,35]:[52,55],paddingBottomRight:small?[32,24]:[52,55],maxZoom:15,animate:false});
  }}
  let availableLines=null;
  function setNetwork(data){
@@ -104,13 +104,29 @@ export function createAtlas(container,{onPick}){
    star.bindPopup(panel);star.on('click',()=>{if(picking){const side=picking;picking=null;div.style.cursor='';say('');map.closePopup();onPick(side,p)}});
   }
  }
- return {showPins,setEvents,setNetwork, toggleNetwork(on){if(on)network.addTo(map);else network.remove()}, center(){const pending=needsFit&&bounds?.isValid(),c=pending?bounds.getCenter():map.getCenter();return {lat:c.lat,lon:((c.lng+540)%360)-180,zoom:pending?12:map.getZoom()}},show({from,to,geometry=[]}){
+ return {showPins,setEvents,setNetwork, toggleNetwork(on){if(on)network.addTo(map);else network.remove()}, center(){const pending=needsFit&&bounds?.isValid(),c=pending?bounds.getCenter():map.getCenter();return {lat:c.lat,lon:((c.lng+540)%360)-180,zoom:pending?12:map.getZoom()}},show({from,to,geometry=[],airports,ground}){
   points.clearLayers();const overlay=unwrapGeometry(geometry),pinned=[];
   for(const [p,label] of [[from,'A'],[to,'B']])if(p){const ref=label==='A'?overlay[0]?.[1]:overlay.at(-1)?.[1]??pinned[0]?.[1];const lng=Number.isFinite(ref)?p.lon+360*Math.round((ref-p.lon)/360):p.lon;const pos=[p.lat,lng];pinned.push(pos);
    const marker=L.marker(pos,{title:p.name,icon:L.divIcon({className:'ll-pin',html:'<span class="pin-label '+(label==='B'?'end':'')+'"><b>'+label+'</b></span>',iconSize:[30,30],iconAnchor:[15,29]})}).addTo(points);
    const tip=document.createElement('span');tip.textContent=p.name;marker.bindTooltip(tip);
   }
-  if(overlay.length>1){L.polyline(overlay,{className:'route-case',weight:9,opacity:.85,interactive:false}).addTo(points);L.polyline(overlay,{className:'route-stroke',weight:4.5,opacity:.96,interactive:false}).addTo(points)}
+  if(airports&&overlay.length){
+   for(const [index,p] of airports.entries()){
+    const point=index===0?overlay[0]:overlay.at(-1);
+    if(ground[index].length>1){
+     const road=unwrapGeometry(ground[index]),ref=index===0?road.at(-1):road[0];
+     const shift=360*Math.round((point[1]-ref[1])/360);
+     const path=road.map(([lat,lon])=>[lat,lon+shift]);
+     L.polyline(path,{className:'route-stroke',weight:4,interactive:false}).addTo(points);
+     pinned.push(...path);
+    }
+    if((index===0?from:to).code!==p.code){
+     const node=document.createElement('span');node.textContent=p.code;
+     L.circleMarker(point,{radius:6,color:'#543809',fillColor:'#ffd070',fillOpacity:1}).bindTooltip(node).addTo(points);
+    }
+   }
+  }
+  if(overlay.length>1){L.polyline(overlay,{className:'route-case',weight:9,opacity:.85,interactive:false}).addTo(points);L.polyline(overlay,{className:airports?'route-stroke flight-arc':'route-stroke',weight:4.5,opacity:.96,interactive:false}).addTo(points)}
   bounds=L.latLngBounds([...overlay,...pinned]);world=false;needsFit=bounds.isValid();fit();
  },pick(side){picking=side;div.style.cursor='crosshair';say('Choose '+(side==='from'?'the starting point':'the destination')+' on the map, or pan and press Enter.');div.focus()},invalidate(){if(div.clientWidth&&div.clientHeight){map.invalidateSize({pan:false});if(needsFit)fit()}},destroy(){map.remove()}};
 }

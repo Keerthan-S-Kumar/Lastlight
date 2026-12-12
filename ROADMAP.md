@@ -1,10 +1,10 @@
 # Lastlight | Roadmap and restart guide
 
-India release · 12 December 2026 · Node.js 22+
+Worldwide release · 12 December 2026 · Node.js 22+
 
 ## Where we paused
 
-The private site has an India-wide city index, 18 timetable regions including Bengaluru, five live Metro notice sources and two gold themes. A local parser fills requests such as “Mumbai to Pune by 6 pm tomorrow by car”. Saved places, trip start and arrival, corrections, export, calendar and chronological model comparison are implemented. See README for data credit and refresh instructions.
+The private site has a worldwide place index, 4,133 airport codes, flight simulation, offline trip cards, a departure sensitivity slider, international transit integrations, 18 Indian timetable regions including Bengaluru, five live Metro notice sources and two gold themes. A local parser fills requests such as “Mumbai to Pune by 6 pm tomorrow by car”. Saved places, trip start and arrival, corrections, export, calendar and chronological model comparison are implemented. See README for data credit and refresh instructions.
 
 The main product gap is measurable. Traffic is visible in Waze, while Lastlight calculates road departures from typical speeds and manually entered reserves. Bengaluru’s scheduled journeys, live Metro notices and Boston’s historical rail model each have different evidence. Keep their sources explicit.
 

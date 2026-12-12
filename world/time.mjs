@@ -5,6 +5,9 @@ function wallFormatter(zone){
  return formats.get(zone);
 }
 export function placeZone(point){
+ if(point.zone){
+  try{wallFormatter(point.zone);return point.zone}catch{}
+ }
  try{const z=lookup(point.lat,point.lon);wallFormatter(z);return z}catch{return 'UTC'}
 }
 export function wallTime(ms,zone){

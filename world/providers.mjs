@@ -1,7 +1,10 @@
+import {placeZone} from './time.mjs';
 import {swissBorder} from './swiss-boundary.mjs';
 
 const minute=60_000;
 const agencies={
+  berlin:{name:'BVG via transport.rest',ttl:minute,gap:1000},
+  entur:{name:'Entur',ttl:minute,gap:1100},
   photon:{name:'Photon',ttl:60*minute,gap:1100},
   valhalla:{name:'FOSSGIS motorcycle routing',ttl:30*minute,gap:1100},
   osrm:{name:'FOSSGIS routing',ttl:30*minute,gap:1100},
@@ -14,8 +17,8 @@ function session(fetcher){
   return sessions.get(fetcher);
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function requestJson(provider,url,{signal,fetcher=globalThis.fetch}={}){
-  const settings=agencies[provider],s=session(fetcher),key=url.href;
+function requestJson(provider,url,{signal,fetcher=globalThis.fetch,init={}}={}){
+  const settings=agencies[provider],s=session(fetcher),key=url.href+(init.body||'');
   const previous=s.values.get(key);
   signal?.throwIfAborted();
   if(previous && Date.now()-previous.at<settings.ttl)return Promise.resolve(previous.body);
@@ -34,7 +37,7 @@ function requestJson(provider,url,{signal,fetcher=globalThis.fetch}={}){
     signal?.throwIfAborted();signal?.addEventListener('abort',abort,{once:true});
     const timer=setTimeout(()=>controller.abort(),14000);
     try{
-      const response=await fetcher(url.href,{signal:controller.signal});
+      const response=await fetcher(url.href,{...init,signal:controller.signal});
       if(response.status===429){
         const value=response.headers?.get('retry-after');
         const until=value && /^\d+$/.test(value)?Date.now()+Number(value)*1000:Date.parse(value);
@@ -152,6 +155,10 @@ function inLondon(p){
 }
 export function transitProvider(from,to){
   if(!validPoint(from)||!validPoint(to))return null;
+  const norwegian=p=>p.countryCode?String(p.countryCode).toUpperCase()==='NO':p.lat>57&&p.lat<72&&p.lon>4&&p.lon<32&&placeZone(p)==='Europe/Oslo';
+  const berlin=p=>(!p.countryCode||p.countryCode==='DE')&&p.lat>=52.29&&p.lat<=52.70&&p.lon>=13.07&&p.lon<=13.79;
+  if(norwegian(from)&&norwegian(to))return 'entur';
+  if(berlin(from)&&berlin(to))return 'berlin';
   if(inSwiss(from)&&inSwiss(to))return 'swiss';
   if(inLondon(from)&&inLondon(to))return 'tfl';
   return null;
@@ -256,12 +263,15 @@ function londonJourney(journey,deadline){
 }
 function mapJourney(legs,provider){
   if(!legs.length||legs.every(l=>l.mode==='Walk')||legs.some((l,i)=>i&&l.departure<legs[i-1].arrival))return null;
+  if(legs.some(l=>!Number.isFinite(l.departure)||!Number.isFinite(l.arrival)||l.arrival<l.departure))return null;
   const departure=legs[0].departure,arrival=legs.at(-1).arrival;
   if(!(arrival>departure))return null;
   return {departure,arrival,legs,geometry:legs.flatMap(l=>l.geometry),durationMinutes:(arrival-departure)/minute,provider,
     source:provider==='swiss'?'Swiss public transport':'Transport for London',timeZone:provider==='swiss'?'Europe/Zurich':'Europe/London',
     attribution:provider==='swiss'?'Timetable data: opentransportdata.swiss':'Powered by TfL Open Data',
-    sourceURL:provider==='swiss'?'https://transport.opendata.ch':'https://tfl.gov.uk/plan-a-journey/'};
+    sourceURL:provider==='swiss'?'https://transport.opendata.ch':'https://tfl.gov.uk/plan-a-journey/',
+    ...(provider==='entur'?{source:'Entur · Norway',timeZone:'Europe/Oslo',attribution:'Data from Entur AS · filtered and formatted by Lastlight · NLOD 2.0',sourceURL:'https://data.norge.no/nlod/en/2.0'}:{}),
+    ...(provider==='berlin'?{source:'Berlin transit',timeZone:'Europe/Berlin',attribution:'BVG via transport.rest',sourceURL:'https://v6.bvg.transport.rest/'}:{})};
 }
 export async function transitRoute(from,to,deadline,options={}){
   points(from,to);
@@ -269,7 +279,28 @@ export async function transitRoute(from,to,deadline,options={}){
   const provider=transitProvider(from,to);
   if(!provider)return null;
   let routes;
-  if(provider==='swiss'){
+  if(provider==='entur'){
+    const coordinate=p=>'{coordinates:{latitude:'+p.lat.toFixed(6)+',longitude:'+p.lon.toFixed(6)+'}}';
+    const query='{trip(from:'+coordinate(from)+',to:'+coordinate(to)+',dateTime:"'+new Date(deadline).toISOString()+'",arriveBy:true,numTripPatterns:4){tripPatterns{legs{mode expectedStartTime expectedEndTime aimedStartTime aimedEndTime realtime fromPlace{name} toPlace{name} line{publicCode name} pointsOnLink{points}}}}}';
+    const init={method:'POST',headers:{'Content-Type':'application/json','ET-Client-Name':'keerthankumar-lastlight'},body:JSON.stringify({query})};
+    const packet=await requestJson(provider,new URL('https://api.entur.io/journey-planner/v3/graphql'),{...options,init});
+    if(packet.errors?.length)throw Error('Entur could not confirm this itinerary. Try different stations or a later time.');
+    routes=(packet.data?.trip?.tripPatterns||[]).map(trip=>mapJourney((trip.legs||[]).map(l=>({
+      departure:Date.parse(l.expectedStartTime||l.aimedStartTime),arrival:Date.parse(l.expectedEndTime||l.aimedEndTime),
+      from:l.fromPlace?.name||'Start',to:l.toPlace?.name||'Destination',line:l.line?.publicCode||l.line?.name,
+      mode:({foot:'Walk',rail:'Train',bus:'Bus',water:'Ferry',metro:'Metro',tram:'Tram'})[l.mode]||l.mode||'Transit',
+      geometry:decodeLine(l.pointsOnLink?.points,5),predicted:!!l.realtime
+    })),provider));
+  }else if(provider==='berlin'){
+    const url=new URL('https://v6.bvg.transport.rest/journeys');
+    url.search=new URLSearchParams({'from.latitude':from.lat,'from.longitude':from.lon,'from.address':'Start','to.latitude':to.lat,'to.longitude':to.lon,'to.address':'Destination',arrival:new Date(deadline).toISOString(),results:'4',polylines:'true'});
+    const packet=await requestJson(provider,url,options);
+    routes=(packet.journeys||[]).filter(j=>!(j.legs||[]).some(l=>l.cancelled||l.reachable===false)).map(trip=>mapJourney((trip.legs||[]).map(l=>({
+      departure:Date.parse(l.departure),arrival:Date.parse(l.arrival),mode:l.walking?'Walk':({subway:'U-Bahn',suburban:'S-Bahn',tram:'Tram',bus:'Bus',ferry:'Ferry'})[l.line?.product]||'Train',line:l.line?.name,
+      from:l.origin?.name||l.origin?.address||'Start',to:l.destination?.name||l.destination?.address||'Destination',
+      geometry:pathPoints((l.polyline?.features||[]).map(f=>f.geometry?.coordinates)),predicted:Number.isFinite(l.departureDelay)||Number.isFinite(l.arrivalDelay)
+    })),provider));
+  }else if(provider==='swiss'){
     const url=new URL('https://transport.opendata.ch/v1/connections');
     url.search=new URLSearchParams({from:endpoints(from),to:endpoints(to),...dateFields(deadline,'Europe/Zurich'),isArrivalTime:'1',geometry:'1',limit:'5'});
     const packet=await requestJson('swiss',url,options);

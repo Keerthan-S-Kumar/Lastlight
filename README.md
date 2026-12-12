@@ -1,6 +1,6 @@
 # Lastlight
 
-India-first, worldwide arrival-deadline planner. Open the app, choose two places and a travel mode, and set the deadline in destination time. The departure is shown in origin time. Bengaluru works from a bundled, date-bounded community GTFS timetable. Worldwide walking, cycling and car routes query FOSSGIS / OSRM. Motorcycles query the separate Valhalla motorcycle profile, and the custom itinerary accepts known durations for other modes. An interactive street map, miniature locator globe and Google Maps handoff share the selected endpoints.
+Worldwide arrival-deadline planner. Open the app, choose two places and a travel mode, and set the deadline in destination time. The departure is shown in origin time. Bengaluru works from a bundled, date-bounded community GTFS timetable. Worldwide walking, cycling and car routes query FOSSGIS / OSRM. Motorcycles query the separate Valhalla motorcycle profile, and the custom itinerary accepts known durations for other modes. An interactive street map, miniature locator globe and Google Maps handoff share the selected endpoints.
 
 ## Run, test, deploy
 
@@ -9,7 +9,7 @@ Use Node.js 22 or newer. Run `npm start` to start the local studio, `npm test` f
 ## Coverage and data
 
 - Bengaluru ships four Metro lines and 16 BMTC routes, with service calendars, date exceptions and modeled access walking. A backwards timetable search supports up to one transfer. The on-demand Reclaim City Metro notices feed is checked for freshness. Advisories do not automatically retime trains.
-- Public timetables are available through TfL in London and transport.opendata.ch in Switzerland. An additional Boston planner combines MBTA predictions and timetables. Other cities can use street routing, an external transit directions handoff, or manually entered itineraries. Coverage varies by geography and data provider. Public endpoints may throttle or be unavailable.
+- International transit connects TfL in London, transport.opendata.ch in Switzerland, BVG via transport.rest in Berlin and Entur in Norway. An additional Boston planner combines MBTA predictions and timetables. Other cities can use street routing, an external transit directions handoff, or manually entered itineraries. Coverage varies by geography and data provider. Public endpoints may throttle or be unavailable.
 - Leaflet, OpenStreetMap street tiles and Photon geocoding power the atlas. Natural Earth via World Atlas supplies globe outlines. No location permission is required. Place searches, tile coordinates and route endpoints go to their respective providers. Personal trip records stay on this device.
 - See [Bengaluru data credits](world/bengaluru/sources.html) and [the downloadable ODbL derived timetable](world/bengaluru/timetable.json). Rebuild it with `python3 scripts/import_bengaluru.py bmrcl.zip bmtc.zip` from the two credited source datasets. Refresh before the stated 2027 expiry.
 - Read [the Boston model notes](model/README.md) to reproduce its historical evaluation. The worldwide personal model learns from actual and expected durations logged by the rider. Six comparable same-mode observations activate a shrunk empirical delay estimate. The default allowance and personal estimates are distinguished in results.
@@ -30,7 +30,23 @@ Open Traffic to load the standalone Waze Live Map at the journey map’s current
 
 ## Globe home and city handoff
 
-Open the globe, choose a city, then open the street map or the planner. City links use a GeoNames ID in the city query parameter and the #city fragment. Legacy #bengaluru links remain valid. Bengaluru is the default. The dark and light gold palettes respect reduced motion.
+Open the globe, choose a city, then open the street map or the planner. City links use a shard plus GeoNames ID, a legacy Indian ID or an airport code in the city query parameter and the #city fragment. Legacy #bengaluru links remain valid. Bengaluru is the default. The dark and light gold palettes respect reduced motion.
+
+## Worldwide release · December 2026
+
+The browser loads featured locations and airport codes, then requests name shards as needed. The GeoNames snapshot has 237,787 populated places plus 104 Antarctic stations, with 425,764 alternate name entries. Antarctica is map-only. Coordinates and local zones are representative points. Search individual addresses through Photon or place a marker. A three-letter code may identify a small airport, heliport or seaplane base. Automatic suggestions favor large nearby airports. Always check terminal entrances.
+
+Rebuild the geographic files with Python 3 and the inputs named in scripts/import_world.py. Source data comes from [GeoNames](https://download.geonames.org/export/dump/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted into indexed JSON, and [OurAirports](https://ourairports.com/data/) under a public-domain dedication. Refresh in a clean checkout, inspect diffs, update snapshot count tests, run npm test and rebuild. Keep the globe and transit attributions.
+
+Norway uses [Entur](https://developer.entur.org/pages-journeyplanner-journeyplanner/), with results filtered and formatted by Lastlight under [NLOD 2.0](https://data.norge.no/nlod/en/2.0). Berlin uses [BVG via transport.rest](https://v6.bvg.transport.rest/). External providers may throttle or reject a query. Validate provider terms, rate limits, CORS and attribution again before public launch. This private release does not provision paid production routing capacity.
+
+Flight mode uses entered ticket times, annotated airport-local time zones and adjustable airport buffers. Any automatic ground transfers use typical car estimates. The geometric preview interpolates a great circle. It cannot check operating status, actual tracks, connections, border controls or airline rules. The sample ticket is illustrative. The offline card is a self-contained snapshot. It contains the selected locations, stays with the person who downloads it and cannot receive changes.
+
+### Release checks
+
+- Run all tests and build the static output. Serve the distribution locally and verify the JSON and module files load, including a lazy search and an alias.
+- Check Bengaluru Metro, Norwegian and Berlin transit, a southern-hemisphere airport drive, an unsupported transit region, date-line flight and local export. Confirm the assistant never substitutes a live schedule for missing data.
+- Keep exact coordinates and saved labels out of analytics. Local saved places and timing records can be removed in the app. External map, weather, address and routing services receive inputs needed for their respective requests.
 
 ## India data and coverage
 
