@@ -73,6 +73,8 @@ async function block(prefix){
 }
 export async function byId(id){
  if(citiesById.has(id))return citiesById.get(id);
+ // The two directories load in parallel. Legacy India IDs can arrive last.
+ if(/^\d+$/.test(id))return places.find(p=>String(p.id)===id);
  if(/^[a-z0-9]-\d+$/.test(id))return (await block(id[0])).find(p=>p.id===id);
 }
 const exploreIds=['1277333','1850147','2643743','5128581','292223','1880252','2988507','2147714','3448439','3369157','2950159','3143244','2657896','1275339','4930956','360630','3435910','1609350','1835848','1796236','1816670','745044','5368361','3530597','3451190','1819729','3117735','524901','184745','6167865','2193733','1566083','3601783','292968','1138958','2968815','2925533','1863967','108410','2800866','1880252','993800','2306104','2332459','3435910','3936456','3871336','3117735','3688689','3439389','2063523','1853909','5856195','2078025','728385'];
@@ -82,7 +84,7 @@ export function highlights(){
 }
 function countryMatch(q){
  const alias={usa:'US',uk:'GB',uae:'AE',korea:'KR',england:'GB',america:'US'};
- return alias[q]||Object.keys(data?.countries||{}).find(cc=>norm(countryName(cc))===q||norm(cc)===q);
+ return Object.hasOwn(alias,q)?alias[q]:Object.keys(data?.countries||{}).find(cc=>norm(countryName(cc))===q||norm(cc)===q);
 }
 export async function globalSearch(value,{country='',state='',limit=35,deep=true,air=true}={}){
  const [head,...parts]=value.split(','),q=norm(head),extra=parts.map(norm).filter(Boolean);

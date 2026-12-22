@@ -4,7 +4,11 @@ Worldwide arrival-deadline planner. Open the app, choose two places and a travel
 
 ## Run, test, deploy
 
-Use Node.js 22 or newer. Run `npm start` to start the local studio, `npm test` for the test suite, and `npm run build` to produce `dist/`. Serve the contents of that folder from an HTTPS static host. No runtime API keys are required. Open the site over HTTP(S) instead of double-clicking its HTML.
+Use Node.js 22.15 or newer. The project has no package dependencies. `npm run check:release` runs unit tests, builds both clients, validates the portable module graphs and data, and runs an in-memory check of the main planner with the map and navigation replaced by test doubles. Run `npm start` for the browser client on localhost. This local server serves only browser files.
+
+- **Portable** — Open the generated `Lastlight.html` in a modern browser. No local server is required. The globe, place index, timetable snapshots, custom durations and ticket calculations are bundled. The file uses import maps and gzip decompression. Street tiles, external directions, traffic, weather and live transit still need connectivity and the provider must allow the request. Storage for a local file may vary between browsers. Export your log before moving it.
+- **Static website** — Serve only the contents of `dist/client` on HTTPS. This provides the guest version. It keeps its own browser-local history per origin.
+- **Hosted application** — The private Sites release also uses `dist/server/index.js` and the R2 binding declared in the hosting manifest. The browser reads capabilities from the same origin. The static client and portable release do not require provider credentials. Never serve the Worker source as client code.
 
 ## Coverage and data
 
@@ -21,12 +25,13 @@ The fixed-height workspace has separate planner, departure, traffic, trip log an
 
 Open Traffic to load the standalone Waze Live Map at the journey map’s current center. The site requests the embed only when opened. Traffic conditions and reports depend on local provider coverage. Waze operates its own map and does not supply Lastlight with a per-route traffic duration. Read-only feeds supply Bengaluru, Chennai, Delhi, Hyderabad and Mumbai Metro notices via Reclaim City, with timestamps and expiry checks. Reviewed road restrictions in `world/conditions.mjs` include an original police source, a local validity window and an approximate location. The planner flags proximity along surface segments and access walks. Proximity does not establish that a closure blocks a specific trip. Add a known delay explicitly to reserve time. The comparison uses the same deadline, delay reserve and planning preference for both vehicle profiles.
 
-## Future accounts and synced records
+## Backup, identity and service configuration
 
-1. Add optional sign-in and a server-managed session. Keep guest planning available. Each trip record belongs to an account with ownership checked on every read, change and removal.
-2. Offer an explicit, one-time import of on-device timing records. Preview the number and fields first. Use stable IDs and idempotent writes so retries and multiple devices cannot duplicate samples. Import durations and modes first. Saving exact endpoints should be an independent choice.
-3. Add private synced trip history, export and deletion. Recompute learned allowances after corrections or deletions. Verify isolation with two accounts, offline retries, sign-out on shared devices, and complete deletion before enabling sync.
+The Trip log can create a passphrase-encrypted JSON file or merge one after showing the number of new entries. Pin names and coordinates are opt-in. The file omits active trips. Imports keep local entries on conflicts and reject an over-capacity merge. The ordinary timing export remains readable JSON. Keep it private. The application does not recover forgotten passphrases.
 
+On Sites the Worker relies on the authenticated user ID provided by the platform. Run it only behind that identity boundary. A standalone hosting provider would need a verified identity adapter. Each signed-in user may explicitly save, restore or delete one encrypted snapshot. Uploading a snapshot replaces the previous copy after confirmation and a version check. Local changes remain local until another save. Separate browser profiles are recommended on shared devices.
+
+Optional hosted settings are server secrets. Set `HERE_API_KEY` for additional car traffic estimates and transit coverage. Set `AVIATIONSTACK_KEY` for the ticket status check. Empty configuration hides the corresponding actions. Provider requests are opt-in, validated and time-limited. The local throttle is per Worker isolate, so set provider-side quotas before wider use. Test both services with real credentials and check applicable terms, supported routes and operator attributions before release. Sample test responses establish the integration logic only. No continuous aircraft positioning is implemented.
 
 ## Globe home and city handoff
 
@@ -40,7 +45,7 @@ Rebuild the geographic files with Python 3 and the inputs named in scripts/impor
 
 Norway uses [Entur](https://developer.entur.org/pages-journeyplanner-journeyplanner/), with results filtered and formatted by Lastlight under [NLOD 2.0](https://data.norge.no/nlod/en/2.0). Berlin uses [BVG via transport.rest](https://v6.bvg.transport.rest/). External providers may throttle or reject a query. Validate provider terms, rate limits, CORS and attribution again before public launch. This private release does not provision paid production routing capacity.
 
-Flight mode uses entered ticket times, annotated airport-local time zones and adjustable airport buffers. Any automatic ground transfers use typical car estimates. The geometric preview interpolates a great circle. It cannot check operating status, actual tracks, connections, border controls or airline rules. The sample ticket is illustrative. The offline card is a self-contained snapshot. It contains the selected locations, stays with the person who downloads it and cannot receive changes.
+Flight mode uses entered ticket times, annotated airport-local time zones and adjustable airport buffers. Select separate airport transfers by walking, bicycle, car, motorcycle, supported transit or known duration. Transit uses a scheduled connection and checks the airport exit time. A single change at one intermediate airport supports a user-specified minimum connection, a delay slider and separate great-circle previews. Check border controls, terminals, airline cutoffs and through-ticket rules separately. The optional hosted status check matches a ticket within a 36-hour window and leaves the entered schedule unchanged. The sample ticket is illustrative. The offline card is a self-contained snapshot. It contains the selected locations, stays with the person who downloads it and cannot receive changes.
 
 ### Release checks
 
@@ -56,6 +61,31 @@ Alongside Bengaluru, 17 regional metro snapshots supply 874 served stop entries.
 
 ## Personal timing and privacy
 
-The log stores active and completed trip timing locally, with no trip endpoints. Explicitly saved pins include coordinates and labels in browser storage. The comparison in the log replays a fixed Extra policy against earlier examples of similar duration and mode. It excludes whole transit and custom trips. It reports historical duration coverage and differences in margins, never a guarantee. The text parser is local and rule-based. A calendar export carries only time fields and a generic title. Location is requested on demand. Forecasts require a button press and send two rounded points to [Open-Meteo](https://open-meteo.com/). Review provider limits and terms before public or commercial use.
+The log stores active and completed trip timing locally, with no trip endpoints. Explicitly saved pins include coordinates and labels in browser storage. The comparison in the log replays a fixed Extra policy against earlier examples of similar duration and mode. It excludes whole transit and custom trips. It reports historical duration coverage and differences in margins, never a guarantee. The default text parser runs locally. If an on-device LanguageModel is already available, an optional assist button proposes a structured rewrite for review before the normal place and time checks. A calendar export carries only time fields and a generic title. Location is requested on demand. Forecasts require a button press and send two rounded points to [Open-Meteo](https://open-meteo.com/). Review provider limits and terms before public or commercial use.
 
 The locally served globe texture combines NASA Earth Observatory's Blue Marble July 2004 daytime composite and Black Marble 2016 nighttime composite in a stylised palette. The lights are imagery, not live activity. Source images: [Blue Marble](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x5400x2700.jpg), [Black Marble](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg).
+
+## Planning across clocks
+
+Use **Describe your trip** with an origin and destination, or start with “Reach” to reuse the selected starting point. A named weekday means its next future occurrence in the destination time zone. An explicit date uses YYYY-MM-DD. For example, “Reach Work by 9 am Monday by metro” uses a saved Work pin. “Paris, France to London, UK by 6 pm on 2027-03-21 by flight” fills the endpoints and the deadline. Supply the flight details from your ticket. An ambiguous place requires a selection before the planner updates. The request text stays in the browser. Searches load bundled name indexes, and ordinary map and routing requests still use their respective providers.
+
+When a clock rolls back, select the UTC offset for the deadline, takeoff or landing. Changing the time or time zone clears that choice. A skipped local minute must be corrected. Overnight legs show dates. A sample ticket remains labelled until both sample times have been edited. Samples and tickets that miss the deadline have no departure alert, calendar or tracking controls.
+
+Tracked trips store the departure and destination time zones alongside the deadline zone. They omit endpoint names and coordinates. Earlier records retain their saved deadline clock and appear under “Origin zone unknown” in the departure-hour breakdown. The arrival review filters by mode and separates on-time and late arrivals. Median early minutes include zero for exact arrivals. Median late minutes use only late trips. Median absolute duration error uses elapsed time versus the original baseline on walking, cycling, motorcycle and car trips. The separate allowance comparison uses earlier examples only. Neither measure forecasts a future trip's punctuality.
+
+
+## Direct routes and reminders
+
+In Public transit, expand **Use an operator timetable**. Choose an agency GTFS ZIP or select the text files together. Use a UTF-8 dataset with one agency time zone. The importer accepts up to 40 MB of selected expanded data and 420,000 rows per file. Choose a boarding and alighting stop, then set a deadline. It checks regular service days, date exceptions, midnight rollover and pickup restrictions. It supports direct fixed trips, excludes frequency templates and does not calculate an access walk. Changing the loaded file clears the previous timetable. The app reads the file in the tab. Map and external routing requests may send chosen points to map providers.
+
+**Watch this departure** checks the clock in the open tab, with browser notifications if permitted. Supported standard transit journeys can recheck service changes or notices every two minutes. Leaving the tab asleep may delay alerts. Closing it or changing the plan stops the reminder. For a reminder outside the tab, use the calendar download.
+
+A road estimate normally uses a same-mode personal margin. For comparable local journeys starting within 90 minutes on the same kind of day (weekday or weekend), the narrower estimate can replace the general estimate only when it reduces quantile loss by more than 5% over at least six earlier validation cases. Each case uses only observations available before its prediction. This is a model selection rule. Measuring real-world accuracy still requires independently recorded trips. External travel times are excluded from this learning pool. Entering a duration in Traffic or Timing replaces the standard road estimate. Keep any delay already in the entered duration out of the additional reserve.
+
+## Downloadable releases
+
+The `releases/` folder contains the packaged copies from the December release:
+
+- [Lastlight.html](releases/Lastlight.html) is the portable browser version.
+- [Lastlight-Release.zip](releases/Lastlight-Release.zip) contains the static release.
+- [Lastlight-Worldwide.zip](releases/Lastlight-Worldwide.zip) contains the worldwide package.

@@ -1,1 +1,16 @@
-{"name":"lastlight-transit","version":"1.0.0","private":true,"type":"module","scripts":{"start":"node scripts/serve.mjs","build":"node scripts/build.mjs","test":"node --test"},"engines":{"node":">=22"}}
+{
+  "name": "lastlight-transit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npm run build && node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "portable": "npm run build && node scripts/portable.mjs && node --experimental-vm-modules scripts/check-portable.mjs",
+    "check:release": "npm test && npm run portable && node scripts/check-planner.mjs"
+  },
+  "engines": {
+    "node": ">=22.15"
+  }
+}

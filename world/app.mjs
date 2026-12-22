@@ -1,4 +1,10 @@
+import {setupLocalTransit} from './local-transit.mjs';
+import {setupLanguage} from './language.mjs';
+import {checkAccess,updateServiceChoice,enhanced,requestRoute,statusPanel} from './services.mjs';
+import {setupBackups} from './backup.mjs';
+import {roadPlan,timingPanel,offerWatch,stopWatch} from './assist.mjs';
 import {exportCard} from './trip-card.mjs';
+import {flightScenario} from './connections.mjs';
 import {openFlightView} from './flight-view.mjs';
 import {initWorld,picker,highlights,globalSearch,airports,where,localClock,distance,preferredAirport} from './world.mjs';
 import {createAirForm,durationLabel} from './air.mjs';
@@ -14,7 +20,8 @@ import {createAtlas} from './map.mjs';
 import {workBack,cityTrips,modes} from './itinerary.mjs';
 import {loadBengaluru,bengaluruRoute,inBengaluru,nearbyPlaces} from './bengaluru/planner.mjs';
 import {searchPlaces,roadRoute,transitRoute,transitProvider,googleDirections} from './providers.mjs';
-import {placeZone,wallTime,resolveTime,localStamp,shortTime} from './time.mjs';
+import {placeZone,wallTime,resolveTime,localStamp,shortTime,legTimes,utcOffset} from './time.mjs';
+import {clockChoice} from './clock-choice.mjs';
 const $=id=>document.getElementById(id),minute=60000;
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const option=(label,value)=>new Option(label,value);
@@ -24,6 +31,14 @@ let deadlineEdited=false,activeJob=0,request=null,fromZone,toZone;
 const atlas=createAtlas($('atlas'),{onPick:(side,p)=>choose(side,p)});
 const workspace=setupWorkspace(atlas,(side,place)=>choose(side,place));
 const air=createAirForm(ends,invalidate);
+const deadlineClock=clockChoice($('when'),'Arrival deadline',invalidate);
+const imported=setupLocalTransit((a,b)=>{
+ choose('from',a,false);choose('to',b,false);
+ if(!deadlineEdited)$('when').value=wallTime(Date.now()+120*minute,toZone);
+ $('use-network').checked=false;$('local-note').textContent='Stops selected. Check your arrival deadline below.';
+ for(const preset of document.querySelectorAll('[data-city]'))preset.setAttribute('aria-pressed','false');
+ invalidate();
+},invalidate);
 const flying=()=>$('travel-mode').value==='flight';
 let displayLeave,currentCity=homeCity,networkKey,networkJob=0;
 function syncNetwork(){
@@ -36,7 +51,7 @@ function syncNetwork(){
 function setCity(place){
  deadlineEdited=false;$('intent-result').textContent='';
  const key=closestNetwork(place);currentCity={...place,network:key};
- const url=new URL(location.href);url.searchParams.set('city',place.id);history.replaceState(null,'',url);
+ const url=new URL(location.href);url.searchParams.set('city',place.id);if(location.protocol!=='file:')history.replaceState(null,'',url);
  for(const h of document.querySelectorAll('.city-intro h1,.city-bar h1')){
   h.firstChild.nodeValue=place.code||place.name;
   h.classList.toggle('huge-title',!place.code&&place.name.length>19);h.title=place.name;h.classList.toggle('long-title',place.name.length>11);
@@ -105,7 +120,7 @@ $('flight-example').onclick=()=>{
 };
 function zonePreview(){
  const zone=$('zone').value;if(!zone)return;
- const time=resolveTime($('when').value,zone)?.ms;
+ const time=deadlineClock.read(zone).ms;
  const preview=$('zone-preview');preview.replaceChildren();
  const name=z=>z.split('/').at(-1).replaceAll('_',' ');
  preview.append(make('span','Deadline · '+name(zone)));
@@ -124,11 +139,21 @@ function ctrlGoogle(){
  if(mode==='custom'||mode==='flight'){const u=new URL('https://www.google.com/maps/search/');u.search=new URLSearchParams({api:'1',query:ends.to.lat+','+ends.to.lon});a.href=u.href;a.textContent='Destination in Google Maps'}
  else {a.href=googleDirections(ends.from,ends.to,mode);a.textContent='Open in Google Maps'}
 }
+$('traffic-apply').onclick=()=>{
+ const value=$('traffic-minutes').valueAsNumber;
+ if(!Number.isInteger(value)||value<1||value>4320){$('traffic-note').textContent='Enter a whole number of minutes between 1 and 4,320.';return}
+ $('known-time').value=value;$('known-time').oninput();workspace.open('journey');plan();
+};
 function invalidate(){
+ $('traffic-replan').hidden=!ends.from||!ends.to||!['drive','motorcycle'].includes($('travel-mode').value);
+ $('traffic-minutes').value='';$('traffic-note').textContent='';
+
+ stopWatch();clearInterval(showResult.timer);
  activeJob++;request?.abort();request=null;$('trip-chip').hidden=true;$('board').hidden=true;$('plan').disabled=false;$('form-status').textContent='';
  $('map-note').textContent='Choose a mode and plan to see the route.';ctrlGoogle();syncNetwork();zonePreview();atlas.show(ends);
 }
 function choose(side,p,auto=true){
+ records.resetRequest();$('known-time').value='';
  placeJobs[side]++;ends[side]=p;if(flying())air.suggest(side);$(side+'-query').value=p.name;$(side+'-choices').replaceChildren();
  if(side==='to'){
   const previousZone=$('zone').value;
@@ -160,7 +185,7 @@ async function find(side){
  catch{display(local,local.length?'Showing local search results.':'Place search is unavailable. Enter coordinates or choose a pin on the map.')}
 }
 for(const side of ['from','to']){
- $(side+'-query').oninput=()=>{placeJobs[side]++;ends[side]=null;$(side+'-choices').replaceChildren();for(const b of document.querySelectorAll('[data-city]'))b.setAttribute('aria-pressed','false');invalidate()};
+ $(side+'-query').oninput=()=>{records.resetRequest();placeJobs[side]++;ends[side]=null;$(side+'-choices').replaceChildren();for(const b of document.querySelectorAll('[data-city]'))b.setAttribute('aria-pressed','false');invalidate()};
  $(side+'-query').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find(side)}};
  $(side+'-search').onclick=()=>find(side);$('pick-'+side).onclick=()=>atlas.pick(side);
 }
@@ -173,7 +198,15 @@ function legRow(mode='bus',time=25){
 }
 $('add-leg').onclick=()=>{legRow();invalidate()};$('legs').oninput=invalidate;
 const custom=()=>$('travel-mode').value==='custom';
+$('known-time').oninput=()=>{if($('known-time').value)$('use-network').checked=false;invalidate()};
+$('use-network').onchange=()=>{if($('use-network').checked)$('known-time').value='';invalidate()};
 function syncMode(){
+ const mode=$('travel-mode').value;
+ $('local-transit').hidden=mode!=='transit';
+ $('chosen-mode').textContent=modes[mode]||(mode==='transit'?'Public transit':'Multi-leg');
+ $('use-network').checked=false;updateServiceChoice($('travel-mode').value);
+ $('known-time').value='';
+ $('road-time').hidden=!['drive','motorcycle','bike','walk'].includes($('travel-mode').value);
  if(flying()&&$('air-form').hidden){air.suggest('from');air.suggest('to')}
  $('air-form').hidden=!flying();$('custom').hidden=!custom();ctrlGoogle();
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===$('travel-mode').value));
@@ -235,23 +268,54 @@ function showResult(plan,zone,deadline,source,detail,steps,geometry){
  displayLeave=plan.leave;$('trip-chip').hidden=false;$('chip-time').textContent=shortTime(Math.floor(plan.leave/minute)*minute,fromZone);
  const hero=make('div',undefined,'result-hero'),left=make('div'),right=make('div');left.append(make('p','Leave by','kicker'),make('h3',shortTime(Math.floor(plan.leave/minute)*minute,fromZone),'big-time'),make('p',localStamp(plan.leave,fromZone),'subtle'));
  right.append(make('strong',ends.from.name+' to '+ends.to.name),make('p','Arrival deadline · '+localStamp(deadline,zone),'subtle'));hero.append(left,right);box.append(hero);
- if(!plan.example&&(!plan.finish||plan.finish<=deadline))records.controls(box,{predictedAt:Date.now(),level:$('margin').value,delayMinutes:Number($('delay').value),mode:$('travel-mode').value,baseMinutes:plan.base,leave:plan.leave,deadline,zone,plannedMinutes:((plan.finish||deadline)-plan.leave)/minute});
+ const missed=plan.connection?.spare<0||Number.isFinite(plan.finish)&&plan.finish>deadline;
+ if(!plan.example&&!missed&&(!plan.finish||plan.leave>=Date.now()))records.controls(box,{external:!!plan.external,predictedAt:Date.now(),level:$('margin').value,delayMinutes:Number($('delay').value),mode:$('travel-mode').value,baseMinutes:plan.base,leave:plan.leave,deadline,zone,fromZone,toZone,plannedMinutes:((plan.finish||deadline)-plan.leave)/minute});
  const snapshot={origin:ends.from.name,destination:ends.to.name,fromZone,zone,leave:plan.leave,deadline,source,detail,
   steps:steps.map(row=>[...row.children].map(v=>v.textContent)),geometry,
-  extra:[plan.example?'Sample only.':'',plan.finish?'Estimated arrival '+localStamp(plan.finish,toZone)+'. '+(plan.slack<0?'Misses the deadline.':''):'',
+  extra:[plan.connection?.spare<0?'Connection does not meet your transfer minimum.':'',plan.example?'Sample only.':'',plan.finish?'Estimated arrival '+localStamp(plan.finish,toZone)+'. '+(plan.slack<0?'Misses the deadline.':''):'',
    $('delay').value!=='0'?$('delay').value+' minutes of known delay reserved.':''].filter(Boolean).join(' '),
   credit:plan.credit||'© OpenStreetMap contributors · FOSSGIS'};
  const download=make('button','Save offline trip card','quiet');
  download.title='Downloads a file with your trip details on this device';download.onclick=()=>exportCard(snapshot);
  const status=make('p',null,'countdown');
+ const budget=make('div',null,'time-budget');
+ const overall=Math.ceil(((plan.finish??deadline)-plan.leave)/minute);
+ const estimate=Math.ceil(plan.base);
+ const reserve=overall-estimate;
+ if(overall>0&&reserve>=0){
+  const meter=make('div',null,'budget-track'),part=make('div');
+  part.style.width=(100*estimate/overall).toFixed(2)+'%';meter.append(part);
+  const text=make('div',null,'budget-labels');
+  text.append(make('span',durationLabel(estimate)+(plan.finish?' itinerary':' travel')),make('span',durationLabel(reserve)+(plan.finish?' reserve':' to spare')));
+  budget.append(text,meter);right.append(budget);
+ }
  const update=()=>{
   const left=Math.floor((plan.leave-Date.now())/minute);
   status.textContent=left<0?'Departure has passed · Replan for a later time':left===0?'Leave now':'Leave in '+durationLabel(left);
+  if(left<0){
+   $('trip-chip').hidden=true;
+   const controls=box.querySelector('.record-actions');
+   if(controls){
+    if(plan.finish)controls.hidden=true;
+    else{
+     const calendar=controls.querySelector('[data-calendar]');if(calendar)calendar.hidden=true;
+     const start=controls.querySelector('[data-start]');if(start)start.textContent='Log a late start';
+    }
+   }
+   clearInterval(showResult.timer);
+  }
   status.classList.toggle('late',left<0);
  };
- update();box.append(status,download);clearInterval(showResult.timer);showResult.timer=setInterval(update,15000);
+ clearInterval(showResult.timer);
+ if(missed||plan.example){
+  $('trip-chip').hidden=true;left.firstChild.textContent=plan.example?'Sample departure':'Required departure';
+ }else{
+  showResult.timer=setInterval(update,15000);update();box.append(status);
+ }
+ box.append(download);
+ if(!missed&&!plan.example)offerWatch(box,{leave:plan.leave,zone:fromZone,open:workspace.open,recheck:plan.recheck});
  if(fromZone!==zone)box.append(make('p','Departure in '+fromZone.replaceAll('_',' ')+' · Deadline in '+zone.replaceAll('_',' '),'result-note'));
- box.append(make('p',source+' · '+detail,'result-note'),...steps);atlas.show({...ends,geometry,airports:plan.airportPoints,ground:plan.groundPaths});$('map-note').textContent=geometry.length?source+' · '+(journeyNetwork(ends.from,ends.to)&&$('travel-mode').value==='transit'?'transit stops linked in order':'route view'):'Start and destination pins. Legs use your entered durations.';
+ box.append(make('p',source+' · '+detail,'result-note'),...steps);atlas.show({...ends,geometry,airports:plan.airportPoints,ground:plan.groundPaths});$('map-note').textContent=plan.external&&source.startsWith('HERE')?'HERE timing · start and end pins':geometry.length?source+' · '+(journeyNetwork(ends.from,ends.to)&&$('travel-mode').value==='transit'?'transit stops linked in order':'route view'):'Start and destination pins. Legs use your entered durations.';
 }
 function offerManual(message){
  box.append(make('h3','Plan this connection'),make('p',message,'result-note'));
@@ -260,7 +324,7 @@ function offerManual(message){
 }
 function scenario(result,mode,delayMinutes,deadline,zone){
  const panel=make('details',null,'scenario'),title=make('summary','What if I leave earlier or later?');
- const range=make('input'),value=make('output'),body=make('div'),samples=logs(),originZone=fromZone;
+ const range=make('input'),value=make('output'),body=make('div'),samples=result.samplePool||logs(),originZone=fromZone;
  range.type='range';range.min=-30;range.max=30;range.step=1;range.value=0;
  range.setAttribute('aria-label','Change departure by minutes');
  function update(){
@@ -268,13 +332,23 @@ function scenario(result,mode,delayMinutes,deadline,zone){
   const trial=departureScenario(samples,{mode,baseMinutes:result.base,leave:result.leave,deadline,delayMinutes,offset});
   value.textContent=offset===0?'Recommended departure':Math.abs(offset)+' min '+(offset<0?'earlier':'later');
   range.setAttribute('aria-valuetext',value.textContent);
-  const note=trial.covered===null?'Based on typical speeds and your entered delay. No live congestion adjustment.':
+  const note=result.external?'Uses the supplied duration and any separate delay.':trial.covered===null?'Based on typical speeds and your entered delay. No live congestion adjustment.':
     trial.covered+' of '+trial.count+' comparable trip durations would fit, scaled to this route. This is a historical comparison.';
   const balance=trial.slack===0?'Exactly at deadline':durationLabel(Math.abs(trial.slack))+(trial.slack<0?' late':' to spare');
   body.replaceChildren(line('Leave',localStamp(trial.departure,originZone)),line('Estimated arrival',localStamp(trial.arrival,zone)),line('Time remaining',balance),make('small',note));
   if(trial.departure<Date.now())body.append(make('small','This departure has passed.'));
  }
  range.oninput=update;panel.append(title,value,range,body);update();box.append(panel);
+}
+function scheduledTrip(data,from,to,deadline,samples,level){
+ let buffer={typical:0,extra:5,careful:12}[level],personal=false;
+ let trip=bengaluruRoute(data,from,to,deadline-buffer*minute);
+ if(samples.length>=6){
+  const estimates=trip.legs.filter(l=>l.mode==='Metro'||l.mode==='Bus').map(l=>predictAllowance(samples,{mode:l.mode.toLowerCase(),baseMinutes:(l.arrival-l.departure)/minute,level}));
+  const suggested=estimates.reduce((sum,e)=>sum+(e.learned?e.minutes:0),0);
+  if(suggested>buffer){buffer=suggested;personal=true;trip=bengaluruRoute(data,from,to,deadline-buffer*minute)}
+ }
+ return {trip,buffer,personal};
 }
 function offerRoadComparison(job,deadline,level,opts){
  const section=make('section',undefined,'comparison');
@@ -286,21 +360,43 @@ function offerRoadComparison(job,deadline,level,opts){
   const km=distance(from,to),modesToCompare=['motorcycle','drive'];
   if(km<=45)modesToCompare.push('bike');
   if(km<=12)modesToCompare.push('walk');
+  const area=journeyNetwork(from,to);
+  if(imported.current(from,to)||area||transitProvider(from,to))modesToCompare.push('transit');
   const values=await Promise.all(modesToCompare.map(async mode=>{
-   try{const road=await roadRoute(from,to,mode,opts);
-    const result=workBack([{mode,baseMinutes:road.durationMinutes}],deadline,samples,level);
+   try{
+    if(mode==='transit'){
+     const reserve={typical:0,extra:5,careful:12}[level],cutoff=deadline-reserve*minute;
+     if(area&&!imported.current(from,to)){
+      const {trip,buffer}=scheduledTrip(await loadNetwork(area),from,to,deadline,samples,level);
+      return {mode,trip,result:{leave:trip.departure,margin:buffer}};
+     }
+     const trip=imported.current(from,to)?imported.route(from,to,cutoff):await transitRoute(from,to,cutoff,opts);
+     if(!trip)throw Error('No matching timetable.');
+     return {mode,trip,result:{leave:trip.departure,margin:reserve}};
+    }
+    const road=await roadRoute(from,to,mode,opts);
+    const result=roadPlan({mode,baseMinutes:road.durationMinutes,deadline,samples,level,zone:fromZone});
     return {mode,road,result};
    }catch(error){return {mode,error:error.message}}
   }));
   if(job!==activeJob)return;
   output.replaceChildren(make('p','Departures use the same deadline and allowances. Traffic reports are available in the Traffic tab.','hint'));
   values.sort((a,b)=>(b.result?.leave||0)-(a.result?.leave||0));
-  for(const {mode,road,result,error} of values){
+  const feasible=values.filter(v=>v.result?.leave>=Date.now());
+  const name=mode=>mode==='transit'?'Public transit':modes[mode];
+  if(feasible.length){
+   const top=feasible[0];
+   const advantage=feasible.length>1?Math.floor((top.result.leave-feasible[1].result.leave)/minute):0;
+   output.append(make('p',name(top.mode)+' allows the latest departure · '+shortTime(top.result.leave,fromZone)+(advantage>0?' · '+advantage+' min later than '+name(feasible[1].mode).toLowerCase():''),'timing-fit'));
+  }else output.append(make('p','No confirmed future departure. Try a later deadline.','timing-risk'));
+  for(const {mode,road,trip,result,error} of values){
    const row=make('div',undefined,'compare-row');
-   if(error){row.append(make('strong',modes[mode]),make('span',error));output.append(row);continue}
-   const open=make('button','View '+modes[mode].toLowerCase()+' route','quiet');
+   if(error){row.append(make('strong',name(mode)),make('span',error));output.append(row);continue}
+   const open=make('button','View '+name(mode).toLowerCase()+' route','quiet');
    open.onclick=()=>{$('travel-mode').value=mode;syncMode();invalidate();plan()};
-   row.append(make('strong',modes[mode]+' · '+localStamp(result.leave,fromZone)),make('span',road.distanceKm.toFixed(1)+' km · '+Math.ceil(road.durationMinutes)+' min travel + '+result.margin+' min margin'),open);
+   row.append(make('strong',name(mode)+' · '+localStamp(result.leave,fromZone)),make('span',trip?trip.source+' · '+Math.ceil(trip.durationMinutes)+' min · '+result.margin+' min reserve':road.distanceKm.toFixed(1)+' km · '+Math.ceil(road.durationMinutes)+' min travel + '+result.margin+' min margin'));
+   if(result.leave<Date.now())row.append(make('span','Departure has passed','timing-risk'));
+   row.append(open);
    output.append(row);
   }
   button.disabled=false;button.textContent='Refresh comparison';
@@ -309,10 +405,21 @@ function offerRoadComparison(job,deadline,level,opts){
 async function plan(focus=true){
  if(!ends.from||!ends.to){$('form-status').textContent='Choose both places from search results or drop two map pins.';return}
  if(Math.abs(ends.from.lat-ends.to.lat)+Math.abs(ends.from.lon-ends.to.lon)<.00001){$('form-status').textContent='Choose two different places.';return}
- const z=$('zone').value,target=resolveTime($('when').value,z);
- if(!target||target.ms<=Date.now()){ $('form-status').textContent=target?'Choose a future arrival deadline.':'Enter a valid local time. This minute may be skipped by a clock change.';return}
+ const z=$('zone').value;
+ let target;
+ try{
+  target=deadlineClock.requireTime(z);
+  if(target.ms<=Date.now())throw Error('Choose a future arrival deadline.');
+  if(flying())air.validate();
+ }catch(error){$('form-status').textContent=error.message;return}
+ stopWatch();clearInterval(showResult.timer);
  const mode=$('travel-mode').value,level=$('margin').value,deadline=target.ms,id=++activeJob;request?.abort();request=new AbortController();
  const delayMinutes=Number($('delay').value),routingDeadline=deadline-delayMinutes*minute;
+ if(mode==='transit'&&!enhanced(mode)&&(ends.from.feedRev||ends.to.feedRev)&&!imported.current(ends.from,ends.to)){
+  $('form-status').textContent='Select both stops from the same loaded timetable, or select two new places.';return;
+ }
+ const entered=$('known-time').value!==''&&!$('road-time').hidden?$('known-time').valueAsNumber:null;
+ const changeDuration=n=>{$('use-network').checked=false;$('known-time').value=n??'';invalidate();plan()};
  const opts={signal:request.signal};$('plan').disabled=true;$('trip-chip').hidden=true;$('board').hidden=false;box.replaceChildren(make('p','Finding your departure…'));$('form-status').textContent='';
  if(focus)workspace.open('departure');
  try{
@@ -323,46 +430,59 @@ async function plan(focus=true){
    const flight=await air.compute({deadline,delay:delayMinutes,level,samples:logs(),opts});
    if(id!==activeJob)return;
    box.replaceChildren();
-   const result=(flight.example?'Sample only · ':'')+(flight.slack<0?'Misses the deadline by '+durationLabel(-flight.slack):durationLabel(flight.slack)+' before the deadline');
+   const result=(flight.example?'Sample only · ':'')+(flight.connection?.spare<0?'Connection short by '+durationLabel(-flight.connection.spare):flight.slack<0?'Misses the deadline by '+durationLabel(-flight.slack):durationLabel(flight.slack)+' before the deadline');
    const rows=flight.rows.map(([a,b])=>line(a,b));
-   showResult({...flight,credit:'OurAirports · Illustrative arc'+(flight.usedRoad?' · FOSSGIS / © OpenStreetMap contributors':'')},z,deadline,flight.title,(flight.example?'Illustrative ticket. ':'Your ticket times. ')+'Times below use each location’s clock.',rows,flight.geometry);
-   const slack=make('p',result,flight.slack<0?'timing-risk':'timing-fit');
+   showResult({...flight,credit:['OurAirports · Illustrative arc',...flight.transfers.map(t=>t.credit)].join(' · ')},z,deadline,flight.title,(flight.example?'Illustrative ticket. ':'Your ticket times. ')+'Times below use each location’s clock.',rows,flight.geometry);
+   const slack=make('p',result,flight.slack<0||flight.connection?.spare<0?'timing-risk':'timing-fit');
    box.querySelector('.result-hero').after(slack);
-   if(flight.geometry.length===129){
-    const view=make('button','Explore flight in 3D','globe-trip');
-    view.onclick=()=>openFlightView(flight);slack.after(view);
+   const views=make('div',undefined,'flight-views');
+   for(const leg of flight.segments.filter(s=>s.geometry.length===129)){
+    const view=make('button',flight.stop?leg.airportPoints.map(p=>p.code).join(' – ')+' · 3D':'Explore flight in 3D','globe-trip');
+    view.onclick=()=>openFlightView(leg);views.append(view);
    }
+   slack.after(views);flightScenario(box,flight);statusPanel(box,flight);
    $('map-note').textContent=flight.routeKm.toLocaleString()+' km · airport arc, illustrative only';
    box.append(make('p','Check airline cutoffs, boarding and any schedule changes. The arc shows the shortest path between airports.','result-note'));
    if(flight.gap>80)box.append(make('p','The road route stops up to '+Math.round(flight.gap)+' m from a pin. Check your terminal and adjust transfer time.','timing-risk'));
-   if(flight.usedRoad)box.append(link('Ground transport · FOSSGIS / OpenStreetMap','https://routing.openstreetmap.de/about.html'));
+   for(const g of flight.transfers)box.append(link(g.credit,g.sourceURL));
   }else if(mode==='transit'){
    let buffer={typical:0,extra:5,careful:12}[level],personal=false;
-   const area=journeyNetwork(ends.from,ends.to),local=Boolean(area),cutoff=routingDeadline-buffer*minute;
+   const here=enhanced(mode),own=!here&&imported.current(ends.from,ends.to),area=own?'':journeyNetwork(ends.from,ends.to),local=!here&&Boolean(area),cutoff=routingDeadline-buffer*minute;
    const data=local?await loadNetwork(area):null;
-   if(!local&&networkKey&&ends.from.countryCode==='IN'&&ends.to.countryCode==='IN'){
+   if(!own&&!here&&!local&&networkKey&&ends.from.countryCode==='IN'&&ends.to.countryCode==='IN'){
     box.replaceChildren();offerManual('For a local timetable, choose two stops on the same supported network, or points within 1.3 km of a station. Use multi-leg for an intercity trip.');return
    }
    if(id!==activeJob)return;
-   let trip=local?bengaluruRoute(data,ends.from,ends.to,cutoff):await transitRoute(ends.from,ends.to,cutoff,opts);
-   if(local&&trip&&logs().length>=6){
-    const estimates=trip.legs.filter(l=>l.mode==='Metro'||l.mode==='Bus').map(l=>predictAllowance(logs(),{mode:l.mode.toLowerCase(),baseMinutes:(l.arrival-l.departure)/minute,level}));
-    if(estimates.some(e=>e.learned)){
-     const suggested=estimates.reduce((sum,e)=>sum+(e.learned?e.minutes:0),0);
-     if(suggested>buffer){buffer=suggested;personal=true;trip=bengaluruRoute(data,ends.from,ends.to,routingDeadline-buffer*minute)}
-    }
-   }
+   let trip;
+   if(local)({trip,buffer,personal}=scheduledTrip(data,ends.from,ends.to,routingDeadline,logs(),level));
+   else if(own)trip=imported.route(ends.from,ends.to,cutoff);
+   else trip=here?await requestRoute(ends.from,ends.to,cutoff,mode,opts):await transitRoute(ends.from,ends.to,cutoff,opts);
    if(id!==activeJob)return;box.replaceChildren();
    if(!trip){offerManual('Lastlight has no connected public timetable for these two places. Check local services or enter known durations to calculate your leave time.');return}
-   const steps=trip.legs.map(l=>line(l.from===l.to&&['Walk','Transfer'].includes(l.mode)?(l.mode==='Walk'?'Station access':'Transfer')+' · '+l.from:l.mode+(l.line&&l.mode!=='Walk'?' · '+l.line:'')+' · '+l.from+' to '+l.to,shortTime(l.departure,trip.timeZone)+' – '+shortTime(l.arrival,trip.timeZone)));
+   const steps=trip.legs.map(l=>line(l.from===l.to&&['Walk','Transfer'].includes(l.mode)?(l.mode==='Walk'?'Station access':'Transfer')+' · '+l.from:l.mode+(l.line&&l.mode!=='Walk'?' · '+l.line:'')+' · '+l.from+' to '+l.to,legTimes(l.departure,l.arrival,trip.timeZone,deadline)));
    const detail=buffer+(personal?' min deadline reserve informed by your past rides. Planned arrival ':' min deadline reserve. Planned arrival ')+localStamp(trip.arrival,trip.timeZone)+(local?'. Walking and station times are estimated.':'.');
-   showResult({leave:trip.departure,credit:trip.attribution+(trip.provider==='entur'?' · https://data.norge.no/nlod/en/2.0':''),base:(trip.arrival-trip.departure)/minute},z,deadline,trip.source,detail,steps,trip.geometry||[]);
+   const checkFrom=ends.from,checkTo=ends.to;
+   const recheck=here||own?null:local?(liveCities.has(area)&&trip.legs.some(l=>l.mode==='Metro')?async()=>{
+    const reports=await metroNotices(trip.departure,area);
+    return reports.state==='stale'?'Metro feed is stale. Check the operator.':reports.items.length?'Metro service notice · Check the Traffic tab.':'';
+   }:null):async()=>{
+    const next=await transitRoute(checkFrom,checkTo,cutoff,opts);
+    if(!next)return 'No matching service. Check your trip.';
+    const delta=Math.round((next.departure-trip.departure)/minute);
+    return Math.abs(delta)>=2?'Departure moved '+Math.abs(delta)+' min '+(delta<0?'earlier':'later')+'. Replan your trip.':next.legs.some(l=>l.disrupted)?'Service disruption reported. Recheck your trip.':'';
+   };
+   showResult({leave:trip.departure,recheck,external:here,credit:trip.attribution+(trip.provider==='entur'?' · https://data.norge.no/nlod/en/2.0':''),base:(trip.arrival-trip.departure)/minute},z,deadline,trip.source,detail,steps,trip.geometry||[]);
    const paths=trip.legs.filter(l=>['Walk','Bus','Transfer'].includes(l.mode)).map(l=>l.geometry||[]);
    for(const event of nearbyRoadNotices(paths,trip.departure,deadline))box.append(eventCard(event,true));
-   const credit=make('p',undefined,'source-credit');credit.append(link(trip.attribution||trip.source,trip.provider==='blr'?'./world/bengaluru/sources.html':trip.sourceURL));box.append(credit);
-   if(!local){
+   const credit=make('p',undefined,'source-credit');
+   if(own){
+    credit.textContent=trip.attribution+' · Direct service only. Be at the boarding stop before the listed departure.';
+    $('map-note').textContent='Imported schedule · stops connected in order';
+   }else credit.append(link(trip.attribution||trip.source,trip.provider==='blr'?'./world/bengaluru/sources.html':trip.sourceURL));
+   box.append(credit);
+   if(!local&&!own){
     const updates=trip.legs.some(l=>l.predicted);
-    box.append(make('p',(updates?'Provider supplied predicted times on some legs':'Journey based on provider timetable')+' · Checked '+shortTime(Date.now(),trip.timeZone),'result-note'));
+    box.append(make('p',(updates?'Provider supplied predicted times on some legs':here?'Provider itinerary · service details may be estimated':'Journey based on provider timetable')+' · Checked '+shortTime(Date.now(),trip.timeZone),'result-note'));
     if(trip.legs.some(l=>l.disrupted))box.append(make('p','The provider flagged a disruption on this journey. Check the operator before leaving.','timing-risk'));
    }
    if(liveCities.has(area)&&trip.legs.some(l=>l.mode==='Metro')){
@@ -375,36 +495,62 @@ async function plan(focus=true){
    }
   }else{
    let legs,road;
+   const here=enhanced(mode)&&entered===null;
    if(custom())legs=[...$('legs').children].map(row=>({mode:row.querySelector('select').value,baseMinutes:row.querySelector('input').valueAsNumber}));
-   else {road=await roadRoute(ends.from,ends.to,mode,opts);legs=[{mode,baseMinutes:road.durationMinutes}]}
-   if(id!==activeJob)return;const result=workBack(legs,routingDeadline,logs(),level);box.replaceChildren();
-   const source=road?modes[mode]+' · '+road.distanceKm.toFixed(1)+' km · road estimate':'Multi-leg estimate · your durations';
-   const steps=result.items.map(l=>line(modes[l.mode]+' · '+Math.ceil(l.baseMinutes)+' min + '+l.minutes+' min margin',shortTime(l.leave,z)+' – '+shortTime(l.arrive,z)));
-   showResult({...result,credit:road?'FOSSGIS · © OpenStreetMap contributors':'Personal journey estimate'},z,deadline,source,result.margin+' min total allowance. Leg times below in '+z+'.',steps,road?.geometry||[]);
-   if(road){
+   else if(here)road=await requestRoute(ends.from,ends.to,routingDeadline,mode,opts);
+   else if(entered===null)road=await roadRoute(ends.from,ends.to,mode,opts);
+   else if(!Number.isInteger(entered)||entered<1||entered>4320)throw Error('Enter a duration of 1 to 4,320 whole minutes.');
+   if(id!==activeJob)return;
+   const result=custom()?workBack(legs,routingDeadline,logs(),level):roadPlan({mode,baseMinutes:entered??road.durationMinutes,deadline:here?road.arrival:routingDeadline,samples:logs(),level,zone:fromZone,external:here||entered!==null});
+   box.replaceChildren();
+   const source=here?'HERE · traffic-aware car estimate':road?modes[mode]+' · '+road.distanceKm.toFixed(1)+' km · road estimate':entered!==null?modes[mode]+' · your entered travel time':'Multi-leg estimate · your durations';
+   const steps=result.items.map(l=>line(modes[l.mode]+' · '+Math.ceil(l.baseMinutes)+' min + '+l.minutes+' min margin',legTimes(l.leave,l.arrive,z,deadline)));
+   showResult({...result,credit:here?'© HERE':road?'FOSSGIS · © OpenStreetMap contributors':'Personal journey estimate'},z,deadline,source,result.margin+' min total allowance. Leg times below in '+z+'.',steps,road?.geometry||[]);
+   if(!custom()){
+    if(here){
+     const extra=road.typicalMinutes==null?null:Math.round(road.durationMinutes-road.typicalMinutes);
+     box.append(make('p','Checked '+localStamp(road.checkedAt,fromZone)+(extra===null?'':'. '+Math.abs(extra)+' min '+(extra<0?'faster':'slower')+' than typical for this time.')+' Provider estimate includes available traffic data. Map shows endpoints.','result-note'));
+    }
     scenario(result,mode,delayMinutes,deadline,z);
+    timingPanel(box,{deadline:routingDeadline,mode,level,zone:fromZone,reference:result.leave,apply:changeDuration,hasOverride:entered!==null});
+   }
+   if(road){
     const gap=Math.max(0,...(road.snapMeters||[]).filter(Number.isFinite));
     if(gap>80)box.append(make('p','A route endpoint is '+Math.round(gap)+' m from your pin. Allow extra time or move the pin to an accessible entrance.','timing-risk'));
     for(const event of nearbyRoadNotices([road.geometry],result.leave,deadline))box.append(eventCard(event,true));
     box.append(link(road.source,road.sourceURL));
     const traffic=make('button','Check live traffic','quiet');traffic.onclick=()=>workspace.open('traffic');box.append(traffic);
    }
-   box.append(make('p',road?'Road duration uses typical speeds. Check current traffic before leaving.':'Check timetables and minimum connection times for booked services.','result-note'));
-   for(const item of result.items.filter(i=>i.mode!=='transfer'))box.append(make('p',modes[item.mode]+' · '+item.method+' · '+item.count+' comparable recorded trips.','source-credit'));
+   box.append(make('p',here?'Refresh your estimate before leaving. Traffic may change.':entered!==null?'Your travel time replaces routing. A fresh route check is available above.':road?'Road duration uses typical speeds. Check current traffic before leaving.':'Check timetables and minimum connection times for booked services.','result-note'));
+   if(!result.external)for(const item of result.items.filter(i=>i.mode!=='transfer'))box.append(make('p',modes[item.mode]+' · '+item.method+' · '+item.count+' comparable recorded trips.','source-credit'));
   }
-  if(!custom()&&!flying())offerRoadComparison(id,routingDeadline,level,opts);
+  if(!custom()&&!flying()&&!enhanced(mode)&&entered===null)offerRoadComparison(id,routingDeadline,level,opts);
   if(id===activeJob&&!$('trip-chip').hidden)offerWeather(box,ends.from,ends.to,displayLeave,deadline);
   if(delayMinutes)box.append(make('p',delayMinutes+' min reserved for the known delay you entered.','result-note'));
-  if(target.ambiguous)box.append(make('p','This clock time occurs twice. The deadline uses the first occurrence still in the future.','result-note'));
- }catch(e){if(id!==activeJob)return;box.replaceChildren();if(mode==='transit')offerManual(e.message);
+  if(target.ambiguous)box.append(make('p','Repeated local time · You chose '+utcOffset(deadline,z)+' for the deadline.','result-note'));
+ }catch(e){if(id!==activeJob)return;box.replaceChildren();if(enhanced(mode)){
+  const fallback=make('button','Use standard routing','quiet');
+  fallback.onclick=()=>{$('use-network').checked=false;invalidate();plan()};
+  box.append(make('h3','Provider unavailable'),make('p',e.message,'result-note'),fallback);
+ }else if(mode==='transit')offerManual(e.message);
  else if(mode==='flight')box.append(make('h3','Check your flight'),make('p',e.message,'result-note'));
- else box.append(make('h3','Route unavailable'),make('p',e.message,'result-note'),link('Open this journey in Google Maps',$('maps-link').href));}
+ else {
+   box.append(make('h3','Route unavailable'),make('p',e.message,'result-note'),link('Open this journey in Google Maps',$('maps-link').href));
+   if(!custom())timingPanel(box,{deadline:routingDeadline,mode,level,zone:fromZone,apply:changeDuration});
+  }}
  finally{if(id===activeJob)$('plan').disabled=false}
 }
-const records=setupRecords({ends,choose,workspace,showPins:atlas.showPins,manualLogs,refresh:()=>{invalidate();showLogs()},preview:(from,to,mode,when)=>{
+const records=setupRecords({ends,choose,workspace,showPins:atlas.showPins,manualLogs,writeLogs,refresh:()=>{invalidate();showLogs()},preview:(from,to,mode,when)=>{
  deadlineEdited=true;
+ for(const preset of document.querySelectorAll('[data-city]'))preset.setAttribute('aria-pressed','false');
  choose('from',from,false);choose('to',to,false);$('travel-mode').value=mode;$('when').value=when;$('delay').value='0';syncMode();invalidate();
 }});
+setupBackups(records.backups);setupLanguage();
+checkAccess().then(features=>{
+ updateServiceChoice($('travel-mode').value);$('backup-cloud').hidden=!features.vault;
+ const enabled=[features.here?'HERE car and transit':null,features.flights?'Aviationstack flight status':null,features.vault?'Encrypted account backup':null].filter(Boolean);
+ if(enabled.length)$('account-status').textContent='Hosted features available · '+enabled.join(' · ');
+});
 Promise.allSettled([initIndia(),initWorld()]).then(()=>{
  for(const [key,row] of Object.entries(networks)){
   const a=make('a',row.name+' · '+row.stops.length+' stations');a.href='./world/india/'+key+'.json';a.download=key+'.json';$('network-list').append(a);
